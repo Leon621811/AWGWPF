@@ -1,0 +1,211 @@
+<Window x:Class="AwgWpf.Views.SensorSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="传感器设置"
+        Height="660" Width="1220" MinHeight="520" MinWidth="980"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        ResizeMode="CanResize"
+        Background="{StaticResource WindowBackgroundBrush}"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        Closing="Window_Closing">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题 -->
+        <Border Grid.Row="0" Height="60">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#1B3457" Offset="0" />
+                    <GradientStop Color="#2C5282" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid Margin="20,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="6" Height="28" Background="#63B3ED" CornerRadius="3" Margin="0,0,12,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="传感器设置" Foreground="White" FontSize="18" FontWeight="Bold" />
+                        <TextBlock Text="类型 · 接口(模拟量/IO/虚拟) · 卡号通道 · 电压量程换算 · 实时读数"
+                                   Foreground="#BBD3E8" FontSize="10.5" Margin="0,3,0,0" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#BBD3E8"
+                           FontSize="10.5" MaxWidth="520" TextTrimming="CharacterEllipsis"
+                           Text="{Binding ConfigPath, StringFormat=配置文件：{0}}"
+                           ToolTip="{Binding ConfigPath}" />
+            </Grid>
+        </Border>
+
+        <!-- 工具栏 -->
+        <Border Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource SoftBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="14,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <CheckBox x:Name="ChkAutoRead" Content="自动读数" FontSize="11.5" VerticalAlignment="Center"
+                              Margin="0,0,12,0" Click="ChkAutoRead_Click"
+                              ToolTip="按右侧刷新频率循环读取所有启用的传感器（只读，不下发任何动作）" />
+                    <TextBlock Text="刷新频率" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox x:Name="RefreshCombo" Width="84" Height="24" FontSize="11.5" IsEditable="True"
+                              ItemsSource="{Binding RefreshIntervalOptions}"
+                              Text="{Binding RefreshIntervalText, UpdateSourceTrigger=LostFocus}"
+                              VerticalContentAlignment="Center" Padding="4,1"
+                              ToolTip="自动读数的刷新间隔（毫秒），100~5000；下拉只是常用值，也可以直接输入" />
+                    <TextBlock Text="ms" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" Margin="4,0,10,0" />
+                    <TextBlock Text="{Binding RefreshSummary}" FontSize="10.5"
+                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                               Margin="0,0,12,0" />
+                    <Button Content="立即读取" Style="{StaticResource ToolbarButton}" Padding="12,5"
+                            Margin="0,0,8,0" Click="BtnReadOnce_Click" />
+                    <Button Content="新增传感器" Style="{StaticResource ToolbarButton}" Padding="12,5"
+                            Margin="0,0,8,0" Click="BtnAdd_Click" />
+                    <Button Content="删除传感器" Style="{StaticResource ToolbarButton}" Padding="12,5"
+                            Click="BtnDelete_Click" />
+                </StackPanel>
+
+                <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="11"
+                           Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                           HorizontalAlignment="Right" Margin="12,0,0,0" MaxWidth="640"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" />
+            </Grid>
+        </Border>
+
+        <!-- 传感器表 -->
+        <DataGrid Grid.Row="2" Margin="14,10,14,0" ItemsSource="{Binding Rows}"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="30"
+                  FontSize="12" Background="{StaticResource PanelBrush}"
+                  BorderBrush="{StaticResource SoftBorderBrush}" BorderThickness="1"
+                  SelectionMode="Single" x:Name="SensorGrid">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="启用" Width="46">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn Header="名称" Width="120"
+                                    Binding="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+
+                <DataGridTemplateColumn Header="类型" Width="96">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox ItemsSource="{Binding KindOptions}" IsEditable="True"
+                                      SelectedItem="{Binding KindText, UpdateSourceTrigger=PropertyChanged}"
+                                      Text="{Binding KindText, UpdateSourceTrigger=LostFocus}"
+                                      BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                                      ToolTip="常用类型在下拉里，也可以直接输入自定义类型名" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTemplateColumn Header="接口" Width="100">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox ItemsSource="{Binding InterfaceOptions}"
+                                      SelectedItem="{Binding InterfaceText, UpdateSourceTrigger=PropertyChanged}"
+                                      BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                                      ToolTip="模拟量输入=运动卡 ADC；IO 输入=开关量；虚拟=不接硬件" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTemplateColumn Header="卡号" Width="52">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox ItemsSource="{Binding CardOptions}" IsEditable="True"
+                                      SelectedItem="{Binding CardText, UpdateSourceTrigger=PropertyChanged}"
+                                      BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                                      IsEnabled="{Binding IsAnalog}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn Header="通道" Width="56"
+                                    Binding="{Binding ChannelText, UpdateSourceTrigger=LostFocus}">
+                    <DataGridTextColumn.CellStyle>
+                        <Style TargetType="DataGridCell">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsAnalog}" Value="False">
+                                    <Setter Property="IsEnabled" Value="False" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGridTextColumn.CellStyle>
+                </DataGridTextColumn>
+
+                <DataGridTemplateColumn Header="IO 功能" Width="118">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox ItemsSource="{Binding IoInputOptions}"
+                                      SelectedItem="{Binding DigitalFunction, UpdateSourceTrigger=PropertyChanged}"
+                                      BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                                      IsEnabled="{Binding IsDigital}"
+                                      ToolTip="接口=IO 输入时，选 IO 功能表里的输入点" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <DataGridTextColumn Header="电压下限(V)" Width="86"
+                                    Binding="{Binding VoltMinText, UpdateSourceTrigger=LostFocus}" />
+                <DataGridTextColumn Header="电压上限(V)" Width="86"
+                                    Binding="{Binding VoltMaxText, UpdateSourceTrigger=LostFocus}" />
+                <DataGridTextColumn Header="量程下限" Width="80"
+                                    Binding="{Binding ValueMinText, UpdateSourceTrigger=LostFocus}" />
+                <DataGridTextColumn Header="量程上限" Width="80"
+                                    Binding="{Binding ValueMaxText, UpdateSourceTrigger=LostFocus}" />
+                <DataGridTextColumn Header="单位" Width="60"
+                                    Binding="{Binding Unit, UpdateSourceTrigger=LostFocus}" />
+                <DataGridTextColumn Header="小数位" Width="60"
+                                    Binding="{Binding DecimalsText, UpdateSourceTrigger=LostFocus}" />
+                <DataGridTextColumn Header="零点修正" Width="76"
+                                    Binding="{Binding ZeroText, UpdateSourceTrigger=LostFocus}" />
+                <DataGridTextColumn Header="读数" Width="110" IsReadOnly="True"
+                                    Binding="{Binding ReadingText}" />
+                <DataGridTextColumn Header="电压" Width="86" IsReadOnly="True"
+                                    Binding="{Binding VoltageText}" />
+                <DataGridTextColumn Header="状态" Width="*" IsReadOnly="True"
+                                    Binding="{Binding StateText}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 底部 -->
+        <Border Grid.Row="3" Margin="14,10,14,14" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource SoftBorderBrush}" BorderThickness="1" CornerRadius="6"
+                Padding="14,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" TextWrapping="Wrap" FontSize="10.5" LineHeight="17"
+                           Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                           Text="说明：模拟量输入是运动卡自带的 12 位 ADC（量程 ±10.24 V，换算 = 电压 下限~上限 对应 量程 下限~上限 + 零点修正；量程下限>上限 即反向传感器）。卡号 1~4、通道 1~12。接口选 IO 输入时改读 IO 功能表里的输入点（显示通/断）。虚拟传感器只占位、不读硬件。刷新频率 100~5000 ms，点「保存」后写入 Sensors.ini 的 [通用] 段。" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="关闭" Style="{StaticResource ToolbarButton}" MinWidth="86"
+                            Margin="0,0,8,0" Padding="14,7" Click="BtnClose_Click" />
+                    <Button Content="保存" Padding="16,7" Background="{StaticResource AccentBrush}"
+                            Foreground="White" Cursor="Hand" Click="BtnSave_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,22 @@
+# Build output and local caches
+**/bin/
+**/obj/
+.vs/
+.nuget/
+
+# Runtime data, logs, crash reports and atomic-write temp files
+**/Data/
+**/Logs/
+**/crash.log
+*.tmp
+
+# Local tooling / user state
+.workbuddy/
+*.user
+*.suo
+
+# Local machine configuration and vendor-provided binaries
+AwgWpf/Configuration/
+AwgWpf/Properties/launchSettings.json
+AwgWpf/native/
+AwgWpf/doc-104056-cn.pdf
