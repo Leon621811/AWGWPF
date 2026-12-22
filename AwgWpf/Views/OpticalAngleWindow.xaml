@@ -1,0 +1,846 @@
+﻿<Window x:Class="AwgWpf.Views.OpticalAngleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="光角度 / 发散角计算设置"
+        Height="760" Width="1220" MinHeight="640" MinWidth="1080"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        ResizeMode="CanResize"
+        Background="{StaticResource WindowBackgroundBrush}"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        Closing="Window_Closing">
+
+    <Window.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="FieldBox" TargetType="TextBox">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="White" />
+        </Style>
+        <Style x:Key="FieldCombo" TargetType="ComboBox">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Padding" Value="4,1" />
+            <Setter Property="Background" Value="White" />
+        </Style>
+        <Style x:Key="SectionBorder" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource SoftBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        </Style>
+        <Style x:Key="FieldGroup" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Margin" Value="0,0,18,9" />
+        </Style>
+        <Style x:Key="HintText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="17" />
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Padding" Value="18,8" />
+            <Setter Property="MinWidth" Value="96" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#EDF2F7" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinWidth" Value="76" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderBrush" Value="{StaticResource SoftBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题 -->
+        <Border Grid.Row="0" Height="62">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#1B3457" Offset="0" />
+                    <GradientStop Color="#2C5282" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid Margin="20,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="6" Height="28" Background="#63B3ED" CornerRadius="3" Margin="0,0,12,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="光角度 / 发散角计算设置" Foreground="White" FontSize="18" FontWeight="Bold" />
+                        <TextBlock Text="远近场两点法：光角度 = (远场质心−近场质心)/距离；发散角 = (远场宽度−近场宽度)/距离（全角）；用光开关切首/尾通道比较一致性"
+                                   Foreground="#BBD3E8" FontSize="10.5" Margin="0,3,0,0" TextWrapping="Wrap" MaxWidth="760" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#BBD3E8"
+                           FontSize="10.5" MaxWidth="360" TextTrimming="CharacterEllipsis"
+                           Text="{Binding ConfigPath, StringFormat=配置文件：{0}}"
+                           ToolTip="{Binding ConfigPath}" />
+            </Grid>
+        </Border>
+
+        <!-- 主体 -->
+        <Grid Grid.Row="1" Margin="14,12,14,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左：方案列表 -->
+            <Border Grid.Column="0" Style="{StaticResource SectionBorder}" Margin="0,0,10,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="计算方案" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="一套远近场/光开关参数一个方案" Style="{StaticResource HintText}" Margin="0,3,0,0" />
+                    </StackPanel>
+
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <Button Content="新增" Style="{StaticResource SecondaryButton}" MinWidth="58"
+                                Padding="8,5" Margin="0,0,6,6" Click="BtnAdd_Click" />
+                        <Button Content="复制" Style="{StaticResource SecondaryButton}" MinWidth="58"
+                                Padding="8,5" Margin="0,0,6,6" Click="BtnDuplicate_Click"
+                                IsEnabled="{Binding HasSelection}" />
+                        <Button Content="删除" Style="{StaticResource SecondaryButton}" MinWidth="58"
+                                Padding="8,5" Margin="0,0,0,6" Click="BtnDelete_Click"
+                                IsEnabled="{Binding HasSelection}" />
+                    </WrapPanel>
+
+                    <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}"
+                             Background="White" BorderBrush="{StaticResource SoftBorderBrush}"
+                             BorderThickness="1" HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,3">
+                                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Tooltip}" />
+                                    <TextBlock Text="{Binding Summary}" FontSize="10" Margin="0,2,0,0"
+                                               TextWrapping="Wrap" MaxHeight="44"
+                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- 右：参数 + 结果 -->
+            <Border Grid.Column="1" Style="{StaticResource SectionBorder}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="{Binding Summary}" FontSize="11.5" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8" />
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  IsEnabled="{Binding HasSelection}">
+                        <StackPanel>
+
+                            <!-- ① 基本 -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="① 基本信息" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="方案名称" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="180"
+                                                     Text="{Binding Selected.Model.Name, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="启用" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.Enabled, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="备注" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="280"
+                                                     Text="{Binding Selected.Model.Note, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ② 远近场 -->
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <Button Content="套用现场推荐轴（Output X/Y/Z）" Style="{StaticResource SecondaryButton}"
+                                                MinWidth="220" HorizontalAlignment="Left" Click="BtnApplyAxes_Click"
+                                                ToolTip="远场=Output X（靠近/拉远）、光斑X方向=Output Y、光斑Y方向=Output Z、通道轴=Output Y。一次点好记得「保存」" />
+                                        <TextBlock Text="{Binding AxisMappingText}" FontSize="10.5" VerticalAlignment="Center"
+                                                   Margin="10,0,0,0" Foreground="#C05621" TextWrapping="Wrap" MaxWidth="520" />
+                                    </WrapPanel>
+
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="② 远近场（原工程「远近场距离」）" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="远近场距离(mm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="90"
+                                                     Text="{Binding Selected.Model.FarDistanceMm, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="近场→远场挪动的距离。程序用它当分母算角度，所以必须准（原工程填在 参数信息/远近场距离）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="程序自动挪远场轴" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.MoveFarAxis, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="勾：程序把远场轴走「远近场距离」再量；不勾：只按这个距离算（外部已经摆好远近场）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="远场轴" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="180"
+                                                      ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding FarAxisLabel, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding Selected.Model.MoveFarAxis}"
+                                                      ToolTip="把光斑仪往远场方向挪的那根轴（现场是 Output X）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="远场方向" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="90"
+                                                      ItemsSource="{Binding FarDirectionOptions}"
+                                                      SelectedItem="{Binding FarDirectionText, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding Selected.Model.MoveFarAxis}"
+                                                      ToolTip="往正方向还是负方向走 4mm；若报「会超出软限位」就换一个方向" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="远场轴速度(pps)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="100"
+                                                     Text="{Binding Selected.Model.FarSpeedPps, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="宽度判据" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="170"
+                                                      ItemsSource="{Binding MetricOptions}"
+                                                      SelectedItem="{Binding MetricText, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="发散角用哪个宽度：Clip 13.5% / 4σ / 高斯拟合直径（要一致，别混用）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="位置来源" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="110"
+                                                      ItemsSource="{Binding PositionSourceOptions}"
+                                                      SelectedItem="{Binding PositionSourceText, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="光角度用峰值位置（推荐，稳）还是质心（重心，容易被边缘噪声/裁切拉偏）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="取帧数" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="55"
+                                                     Text="{Binding Selected.Model.Frames, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="远近场往返" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="55"
+                                                     Text="{Binding Selected.Model.FarPairs, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="每趟都重采近场和远场，最后取平均。重复性主要靠它：2~3 趟能把随机误差压掉一半以上" />
+                                            <TextBlock Text="趟" Style="{StaticResource FieldLabel}" Margin="4,0,8,0" />
+                                            <CheckBox Content="绝对定位" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.UseAbsoluteFarMove, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="远场用「近场位置+距离」绝对定位往返，不累积点动误差/回差" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="稳定判定" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="55"
+                                                     Text="{Binding Selected.Model.StableWaitMs, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="每次采数据前，等连续两次读数稳定：等待间隔(ms)" />
+                                            <TextBlock Text="ms/±" Style="{StaticResource FieldLabel}" Margin="4,0,2,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="50"
+                                                     Text="{Binding Selected.Model.StableToleranceUm, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="稳定容差(μm)：连续两次质心/宽度差都在这个范围内才开始采" />
+                                            <TextBlock Text="μm" Style="{StaticResource FieldLabel}" Margin="4,0,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="稳定等待(ms)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="80"
+                                                     Text="{Binding Selected.Model.SettleMs, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="每次挪到位后等多久再读（机械停稳 + 光斑仪刷新）" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ③ 分析仪居中（单独指定 XYZ 轴） -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="③ 抓数据前先居中（分析仪 XYZ 轴单独指定）" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="抓数据前先把光斑移到分析仪中间" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.CenterBeforeMeasure, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="勾上：每个通道、每次近场测量前，先用分析仪 X/Y 轴把光斑挪到中心点，避免光斑偏边被裁、质心不准" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="分析仪X轴" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="120"
+                                                      ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding AnalyzerXLabel, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding Selected.Model.CenterBeforeMeasure}"
+                                                      ToolTip="控制分析仪左右的那根轴" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="分析仪Y轴" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="120"
+                                                      ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding AnalyzerYLabel, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding Selected.Model.CenterBeforeMeasure}"
+                                                      ToolTip="控制分析仪上下（或另一种水平方向）的那根轴" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="分析仪Z轴" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="120"
+                                                      ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding AnalyzerZLabel, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="对焦/远近场用的 Z（可空）" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="居中目标X" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="80"
+                                                     Text="{Binding Selected.Model.CenterTargetX, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="分析仪坐标里的中心。多数 BP209 驱动返回的是「以中心为 0」的坐标，所以填 0；如果你的读数是 0~9000，就填 4500" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="居中目标Y" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="80"
+                                                     Text="{Binding Selected.Model.CenterTargetY, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="公差(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="70"
+                                                     Text="{Binding Selected.Model.CenterToleranceUm, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="X/Y 偏差都进公差就认为居中完成" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="最多迭代" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="60"
+                                                     Text="{Binding Selected.Model.CenterMaxIterations, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="单步上限(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="80"
+                                                     Text="{Binding Selected.Model.CenterMaxStepUm, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="一次最多挪多少，防止挪过头来回震荡" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="居中速度(pps)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="80"
+                                                     Text="{Binding Selected.Model.CenterSpeedPps, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="X反向" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                      IsChecked="{Binding Selected.Model.CenterInvertX, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="挪 +X 光斑反而往 −X 走，就勾上" />
+                                            <CheckBox Content="Y反向" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.CenterInvertY, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource HintText}"
+                                               Text="居中逻辑：读一次质心 → 算到目标点的偏差 → 按偏差挪 X/Y（单步限幅）→ 再读，直到进公差。没居中成功会记日志并继续测（但光斑偏边时质心会被裁，结果偏小）。" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ④ 采样与抗跳动 -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="④ 采样与抗跳动（光斑会跳）" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="每点采样次数" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="70"
+                                                     Text="{Binding Selected.Model.Samples, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="每个点采几次（取中值）。3~5 次比较稳，1 = 单次最快" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="采样间隔(ms)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="80"
+                                                     Text="{Binding Selected.Model.SampleIntervalMs, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="质心跳动上限(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="100"
+                                                     Text="{Binding Selected.Model.MaxCentroidJitterUm, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="多次采样的质心标准差超过它就重试（0 = 不判）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="宽度跳动上限(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="100"
+                                                     Text="{Binding Selected.Model.MaxWidthJitterUm, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="宽度标准差超过它就重试（直接影响发散角，建议 5~15μm）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="重试次数" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="60"
+                                                     Text="{Binding Selected.Model.JitterRetries, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="重试后仍超标就中止" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.FailOnJitter, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="不勾：记日志后用中值继续算（结果可能要打折看）" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource HintText}"
+                                               Text="会先看采样标准差：质心/宽度跳动超上限就重采（最多重试几次）。光斑边缘如果被裁，宽度跳、发散角也跳，这时先居中或调光强。" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ⑤ 光开关 -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="⑤ 光开关与通道间距（切首/尾通道）" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="测前先回「光斑分析仪耦合位置」" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                      IsChecked="{Binding UseCouplingPosition, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="每次测量都先走到这个耦合位置再居中：起点固定，不会越测越偏" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="耦合位置" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="200" IsEditable="True"
+                                                      ItemsSource="{Binding CouplingPositionOptions}"
+                                                      Text="{Binding CouplingPositionName, UpdateSourceTrigger=LostFocus}"
+                                                      IsEnabled="{Binding UseCouplingPosition}"
+                                                      ToolTip="CouplingPositions.ini 里的位置名（可直接输入新的名字，居中后会新建）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="参考通道居中后存回该位置" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding SaveCouplingPosition, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding UseCouplingPosition}"
+                                                      ToolTip="把参考通道居中后的分析仪位置（Output X/Y/Z）写回耦合位置 = 记住最优位置" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="先切光开关" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                      IsChecked="{Binding UseOpticalSwitch, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="切通道时先切光开关选通道" />
+                                            <CheckBox Content="再平移分析仪轴" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding MoveChannelAxis, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="切完光开关后，通道轴按「通道间距」平移，把光斑重新对到分析仪视场里" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="通道轴" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="180"
+                                                      ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding ChannelAxisLabel, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="平移分析仪去测下一个通道的那根轴（现场是 Output Y）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="通道间距(μm，带方向)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="110"
+                                                     Text="{Binding Selected.Model.ChannelStepMicrons, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="切到下一通道时通道轴走多远（带方向）。现场填 −4423 = 往负方向走 4423μm" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="参考通道" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="70"
+                                                      ItemsSource="{Binding ChannelOptions}"
+                                                      SelectedItem="{Binding Selected.Model.ReferenceChannel, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="一开始就停在哪个通道上（测完会退回这个通道）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="首通道" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="70"
+                                                      ItemsSource="{Binding ChannelOptions}"
+                                                      SelectedItem="{Binding Selected.Model.FirstChannel, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding Selected.Model.UseOpticalSwitch}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="尾通道" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="70"
+                                                      ItemsSource="{Binding ChannelOptions}"
+                                                      SelectedItem="{Binding Selected.Model.LastChannel, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding Selected.Model.UseOpticalSwitch}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="切换等待(ms)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="80"
+                                                     Text="{Binding Selected.Model.SwitchSettleMs, UpdateSourceTrigger=LostFocus}"
+                                                     IsEnabled="{Binding Selected.Model.UseOpticalSwitch}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="通道间距(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="90"
+                                                     Text="{Binding Selected.Model.ChannelPitchMicrons, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="相邻通道间距，默认 127μm（原工程注释里的 7×127=889 就是这么来的）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="首尾间距(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="90"
+                                                     Text="{Binding Selected.Model.ChannelSpacingMicrons, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="0 = 用「通道间距×(尾−首)」自动算；直接量了首尾中心距离就填这里" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Selected.Model.SpacingText, StringFormat=实际首尾间距：{0}}"
+                                                       FontSize="11" Foreground="{StaticResource AccentBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="远近场用分析仪 Z 轴挪" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.UseAnalyzerZForFarField, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="勾上就用上面「分析仪Z轴」做远近场移动，忽略「远场轴」" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource HintText}"
+                                               Text="首尾之间如果还有别的通道，程序会把中间的也一起测（方便看趋势）；首尾必须不同，否则比不出通道一致性。" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ④ 计算 -->
+                            <!-- ⑤a 光开关手动切换（调试用） -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <TextBlock Text="光开关手动切换（调试）" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <Button Content="切 CH1" Style="{StaticResource SecondaryButton}" MinWidth="70" Margin="0,0,6,0" Click="BtnSwitch1_Click" />
+                                        <Button Content="切 CH2" Style="{StaticResource SecondaryButton}" MinWidth="70" Margin="0,0,6,0" Click="BtnSwitch2_Click" />
+                                        <Button Content="切 CH3" Style="{StaticResource SecondaryButton}" MinWidth="70" Margin="0,0,6,0" Click="BtnSwitch3_Click" />
+                                        <Button Content="切 CH4" Style="{StaticResource SecondaryButton}" MinWidth="70" Margin="0,0,12,0" Click="BtnSwitch4_Click" />
+                                        <TextBlock Text="{Binding OpticalSwitchStateText}" FontSize="10.5" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </WrapPanel>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <TextBlock Text="测量范围" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                        <ComboBox Style="{StaticResource FieldCombo}" Width="130"
+                                                  ItemsSource="{Binding RunScopeOptions}"
+                                                  SelectedItem="{Binding RunScopeText, UpdateSourceTrigger=PropertyChanged}"
+                                                  ToolTip="「采集并计算」按这个范围测：首尾都测 / 只测首通道 / 只测尾通道（耦合流程里也可以只用单通道）" />
+                                        <TextBlock Text="　（两个单测按钮也是一样的逻辑，只是不用选）" FontSize="10.5"
+                                                   VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ⑤b 单独测首 / 尾通道（调机用） -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="单独测首 / 尾通道（调机用）" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0" VerticalAlignment="Center">
+                                        <Button Content="测首通道" Style="{StaticResource PrimaryButton}" MinWidth="110"
+                                                Margin="0,0,8,0" Click="BtnTestFirst_Click"
+                                                ToolTip="只切到「首通道」→ 居中 → 采远近场 → 算角度（跑完退回参考通道）" />
+                                        <Button Content="测尾通道" Style="{StaticResource PrimaryButton}" MinWidth="110"
+                                                Margin="0,0,8,0" Click="BtnTestLast_Click"
+                                                ToolTip="只切到「尾通道」→ 居中 → 采远近场 → 算角度（跑完退回参考通道）" />
+                                        <TextBlock Text="只测一个通道，结果直接显示在下面的结果表里"
+                                                   FontSize="10.5" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                            <!-- ⑤a 自动角度耦合 -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="⑤a 自动角度耦合（远近场测首/尾角度 → 闭环调到合格）" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="启用自动角度耦合" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.AutoAngleCoupling, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="校正轴X" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="100" ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding Selected.Model.AngleCorrectionAxisX, UpdateSourceTrigger=LostFocus}"
+                                                      ToolTip="调出光角度 X 的轴（一般 输入θY）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="校正轴Y" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="100" ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding Selected.Model.AngleCorrectionAxisY, UpdateSourceTrigger=LostFocus}"
+                                                      ToolTip="调出光角度 Y 的轴（一般 输入θX）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="首尾差轴" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="100" ItemsSource="{Binding AxisOptions}"
+                                                      SelectedItem="{Binding Selected.Model.AngleDiffCorrectionAxis, UpdateSourceTrigger=LostFocus}"
+                                                      ToolTip="调首尾角度差的轴（一般 输入θZ）" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="目标角度X(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="70"
+                                                     Text="{Binding Selected.Model.TargetAngleXDeg, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="目标角度Y(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="70"
+                                                     Text="{Binding Selected.Model.TargetAngleYDeg, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="目标首尾差(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="70"
+                                                     Text="{Binding Selected.Model.TargetAngleDiffDeg, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="合格范围±(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="70"
+                                                     Text="{Binding Selected.Model.AngleCoupleToleranceDeg, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="三个误差都小于它就算合格（现场一般 0.005~0.02°）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="试探角(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="60"
+                                                     Text="{Binding Selected.Model.AngleProbeDeg, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="最大步(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="60"
+                                                     Text="{Binding Selected.Model.AngleMaxStepDeg, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="试探量(μm)线性轴" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="65"
+                                                     Text="{Binding Selected.Model.AngleProbeLinearMicrons, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="输入X/输入Y 是 μm 轴：试探量也必须是 μm（原工程用「角度差×步进系数」折成 μm 走）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="最大步(μm)线性" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="65"
+                                                     Text="{Binding Selected.Model.AngleMaxStepLinearMicrons, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}" VerticalAlignment="Center">
+                                            <CheckBox Content="耦合时居中" FontSize="11.5" VerticalAlignment="Center"
+                                                      IsChecked="{Binding Selected.Model.AutoAngleCenterSpot, UpdateSourceTrigger=PropertyChanged}"
+                                                      ToolTip="每个通道的近场、远场都先把光斑挪到光斑仪中间再测（距离远/角度大时远场光斑会出视场，必须居中）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="首尾差方向" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <ComboBox Style="{StaticResource FieldCombo}" Width="70"
+                                                      SelectedIndex="{Binding Selected.Model.AngleDiffDirection, UpdateSourceTrigger=PropertyChanged}">
+                                                <ComboBoxItem Content="自动" />
+                                                <ComboBoxItem Content="X向" />
+                                                <ComboBoxItem Content="Y向" />
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="迭代次数" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="50"
+                                                     Text="{Binding Selected.Model.AngleMaxIterations, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="阻尼" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="50"
+                                                     Text="{Binding Selected.Model.AngleDamping, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="每步只走误差的这么多（0.3~1），防过冲" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel Margin="0,4,0,0">
+                                        <Button Content="自动耦合角度" Style="{StaticResource PrimaryButton}"
+                                                MinWidth="130" Margin="0,0,8,0" Click="BtnAutoAngle_Click"
+                                                IsEnabled="{Binding HasSelection}" />
+                                        <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" MaxWidth="620"
+                                                   Text="算法：测首/尾通道远近场角度 → 各校正轴试探一个角度标定灵敏度（3×3）→ 解方程一次到位 → 重测迭代到三个误差都在合格范围内。" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="⑤b 均匀角度几何校正" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="几何跨度(mm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="72"
+                                                     Text="{Binding Selected.Model.UniformAngleSpanMm, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="目标平面到输出端的几何跨度，默认 35 mm" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="输出间距(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="78"
+                                                     Text="{Binding Selected.Model.UniformAngleOutputSpacingMicrons, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="相邻输出通道的中心间距；总间距按首尾通道数计算" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="修正上限(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="72"
+                                                     Text="{Binding Selected.Model.UniformAngleCorrectionLimitDeg, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="单次角度修正的上限；轴行程还受上方最大步设置约束" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="超时(秒)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="58"
+                                                     Text="{Binding Selected.Model.UniformAngleTimeoutSeconds, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel Margin="0,0,0,4">
+                                        <Button Content="均匀角度校正" Style="{StaticResource PrimaryButton}"
+                                                MinWidth="130" Margin="0,0,8,0" Click="BtnUniformAngle_Click"
+                                                IsEnabled="{Binding HasSelection}" />
+                                        <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" MaxWidth="760"
+                                                   Text="目标首尾角差 = atan2((尾通道−首通道)×输出间距, 跨度×1000)。零值检查：跨度/间距必须大于 0；修正已在公差内时不发运动指令。确认后才测量、试探复位及修正，最后以 BP209 重测验证。" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                                    <TextBlock Text="⑥ 计算与判定" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0">
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="X角度偏置(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="90"
+                                                     Text="{Binding Selected.Model.AngleOffsetX, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="原工程的 XAngleOffset：算出来的 X 角度再加上这个偏置（修正安装角）" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="Y角度偏置(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="90"
+                                                     Text="{Binding Selected.Model.AngleOffsetY, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="原工程的 YAngleOffset" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource FieldGroup}">
+                                            <TextBlock Text="允许角度差(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="90"
+                                                     Text="{Binding Selected.Model.AngleToleranceDeg, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="首尾通道的光角度差超过它就判超差（0 = 只显示不判）" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                               Text="公式（和原工程一致，小角度近似）：光角度 = (远场质心 − 近场质心) ÷ 远近场距离；发散角(全角) = (远场宽度 − 近场宽度) ÷ 远近场距离，再 ×180/π 换成度。" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ⑤ 结果 -->
+                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="⑦ 计算结果" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="{Binding ResultSummary}" FontSize="11" Margin="0,6,0,4" TextWrapping="Wrap"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding ConclusionText}" FontSize="12" FontWeight="SemiBold"
+                                               Margin="0,0,0,6" TextWrapping="Wrap"
+                                               Foreground="{StaticResource AccentBrush}" />
+
+                                    <DataGrid ItemsSource="{Binding Results}" AutoGenerateColumns="False" IsReadOnly="True"
+                                              CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                                              GridLinesVisibility="Horizontal" RowHeight="24" FontSize="11"
+                                              MaxHeight="210" Background="{StaticResource PanelBrush}"
+                                              BorderBrush="{StaticResource SoftBorderBrush}" BorderThickness="1">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="通道" Width="52" Binding="{Binding ChannelText}" />
+                                            <DataGridTextColumn Header="居中" Width="56" Binding="{Binding CenteredText}" />
+                                            <DataGridTextColumn Header="近场质心X" Width="86" Binding="{Binding NearCentroidX, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="近场质心Y" Width="86" Binding="{Binding NearCentroidY, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="近场宽X" Width="76" Binding="{Binding NearWidthX, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="近场宽Y" Width="76" Binding="{Binding NearWidthY, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="远场质心X" Width="86" Binding="{Binding FarCentroidX, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="远场质心Y" Width="86" Binding="{Binding FarCentroidY, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="远场宽X" Width="76" Binding="{Binding FarWidthX, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="远场宽Y" Width="76" Binding="{Binding FarWidthY, StringFormat={}{0:0.##}}" />
+                                            <DataGridTextColumn Header="光角度X(°)" Width="86" Binding="{Binding AngleXDeg, StringFormat={}{0:+0.0000;-0.0000}}" />
+                                            <DataGridTextColumn Header="光角度Y(°)" Width="86" Binding="{Binding AngleYDeg, StringFormat={}{0:+0.0000;-0.0000}}" />
+                                            <DataGridTextColumn Header="发散角X(°)" Width="86" Binding="{Binding DivergenceXDeg, StringFormat={}{0:0.0000}}" />
+                                            <DataGridTextColumn Header="发散角Y(°)" Width="86" Binding="{Binding DivergenceYDeg, StringFormat={}{0:0.0000}}" />
+                                            <DataGridTextColumn Header="跳动(μm)" Width="220" Binding="{Binding JitterText}" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+
+                                    <TextBlock Style="{StaticResource HintText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                               Text="发散角用的是**直径差**，所以是全角（半角 = 它的一半）。质心/宽度单位 μm；光角度和发散角单位 度。" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ⑥ 操作 -->
+                            <Border Style="{StaticResource SectionBorder}" Background="White">
+                                <StackPanel>
+                                    <TextBlock Text="⑧ 采集并计算" Style="{StaticResource SectionTitle}" />
+                                    <WrapPanel Margin="0,9,0,0" VerticalAlignment="Center">
+                                        <Button Content="采集并计算" Style="{StaticResource PrimaryButton}"
+                                                MinWidth="120" Margin="0,0,8,0" Click="BtnRun_Click"
+                                                IsEnabled="{Binding HasSelection}" />
+                                        <Button Content="停止" Style="{StaticResource SecondaryButton}"
+                                                MinWidth="86" Click="BtnStop_Click" />
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding StatusText}" FontSize="10.5" Margin="0,6,0,0"
+                                               TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                               Text="流程：切到首通道 → 采近场 → 挪远近场距离 → 采远场 → 算 → 挪回近场 → 切下一个通道。过程写 Logs\OpticalAngle.log。" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 底部 -->
+        <Border Grid.Row="2" Margin="14,10,14,14" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource SoftBorderBrush}" BorderThickness="1" CornerRadius="6"
+                Padding="14,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="11.5"
+                           Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                           MaxWidth="700" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="查看日志" Style="{StaticResource SecondaryButton}" MinWidth="86"
+                            Margin="0,0,8,0" Click="BtnOpenLog_Click" />
+                    <Button Content="关闭" Style="{StaticResource SecondaryButton}" MinWidth="86"
+                            Margin="0,0,8,0" Click="BtnClose_Click" />
+                    <Button Content="保存" Style="{StaticResource PrimaryButton}" IsDefault="True"
+                            Click="BtnSave_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

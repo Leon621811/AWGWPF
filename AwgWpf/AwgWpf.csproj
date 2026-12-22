@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>AwgSystem</AssemblyName>
+    <RootNamespace>AwgWpf</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <LangVersion>12.0</LangVersion>
+
+    <!--
+      平台说明：乐创运动控制卡驱动 LtMcLv1P1.dll 分 x86 / x64 两套（官方 SDK 均提供）。
+      默认 x64；如需 32 位，构建时传 -p:Platform=x86，原生库会自动切到 native\x86。
+    -->
+    <Platforms>x86;x64</Platforms>
+  </PropertyGroup>
+
+  <!-- 默认平台：x86（本机工控环境统一用 32 位生成） -->
+  <PropertyGroup Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">
+    <Platform>x86</Platform>
+    <PlatformTarget>x86</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)' == 'x64'">
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)' == 'x86'">
+    <PlatformTarget>x86</PlatformTarget>
+  </PropertyGroup>
+
+  <!-- 决定使用哪一套原生库 -->
+  <PropertyGroup>
+    <NativeArch Condition="'$(PlatformTarget)' == 'x86'">x86</NativeArch>
+    <NativeArch Condition="'$(NativeArch)' == ''">x64</NativeArch>
+  </PropertyGroup>
+
+  <!--
+    索雷博 BP209 扫描缝光束分析仪：Thorlabs TLBP2 驱动（IVI VISA）的 .NET 互操作程序集。
+    32/64 位各一套；按当前平台引用。原生 TLBP2_32.dll / TLBP2_64.dll 由
+    Thorlabs Beam 安装包提供（在 IVI VISA 的 Bin 目录并加入 PATH），不在本工程内复制。
+  -->
+  <ItemGroup Condition="'$(NativeArch)' == 'x86'">
+    <Reference Include="Thorlabs.TLBP2.Interop">
+      <HintPath>native\x86\Thorlabs.TLBP2_32.Interop.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(NativeArch)' == 'x64'">
+    <Reference Include="Thorlabs.TLBP2.Interop">
+      <HintPath>native\x64\Thorlabs.TLBP2_64.Interop.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="10.0.11" />
+  </ItemGroup>
+
+  <!-- 按目标位宽复制对应的一套厂商原生 DLL 到输出目录 -->
+  <Target Name="CopyNativeLibraries" AfterTargets="Build">
+    <ItemGroup>
+      <NativeLibs Include="$(MSBuildProjectDirectory)\native\$(NativeArch)\*.dll" />
+      <CardConfigs Include="$(MSBuildProjectDirectory)\Configuration\*.ini" />
+    </ItemGroup>
+    <Copy SourceFiles="@(NativeLibs)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(CardConfigs)" DestinationFolder="$(OutDir)Templates\Configuration" SkipUnchangedFiles="true" />
+    <Message Importance="high"
+             Text="已复制 @(NativeLibs->Count()) 个原生 DLL（$(NativeArch)）与 @(CardConfigs->Count()) 个配置模板到 $(OutDir)Templates\Configuration" />
+  </Target>
+
+</Project>

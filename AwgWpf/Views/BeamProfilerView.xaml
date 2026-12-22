@@ -1,0 +1,347 @@
+<UserControl x:Class="AwgWpf.Views.BeamProfilerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AwgWpf.Controls"
+             Background="{StaticResource WindowBackgroundBrush}"
+             FontFamily="Microsoft YaHei UI, Segoe UI"
+             TextOptions.TextFormattingMode="Display"
+             UseLayoutRounding="True">
+
+    <UserControl.Resources>
+        <Style x:Key="BeamPanelBorder" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource SoftBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+
+        <Style x:Key="BeamPanelHeader" TargetType="Border">
+            <Setter Property="Background" Value="#EDF2F7" />
+            <Setter Property="BorderBrush" Value="{StaticResource SoftBorderBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="9,6" />
+        </Style>
+
+        <Style x:Key="BeamPanelTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#2D3E50" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="BeamSmallTab" TargetType="TabItem">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="3,3,0,0"
+                                Padding="{TemplateBinding Padding}" BorderThickness="0,0,0,2"
+                                BorderBrush="Transparent">
+                            <ContentPresenter ContentSource="Header" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PanelBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsSelected" Value="False" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="#E9EFF6" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="InfoLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+
+        <Style x:Key="InfoValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,16,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 工具栏 -->
+        <Border Grid.Row="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource SoftBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="10,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <Button Content="选择 BP209..." Command="{Binding SelectDeviceCommand}"
+                            Padding="13,6" Margin="0,0,6,0" Cursor="Hand"
+                            Background="{StaticResource AccentBrush}" Foreground="White"
+                            BorderThickness="0" FontSize="12" FontWeight="SemiBold">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" CornerRadius="4"
+                                        Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <Border Width="1" Background="{StaticResource SoftBorderBrush}" Margin="3,2,8,2" />
+
+                    <Button Content="▶  开始" Command="{Binding StartCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="■  停止" Command="{Binding StopCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="●  单帧" Command="{Binding SingleShotCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="{Binding DemoButtonText}" Command="{Binding ToggleDemoCommand}"
+                            Style="{StaticResource ToolbarButton}" Foreground="#B7791F" />
+                    <Button Content="设置" Command="{Binding SettingsCommand}" Style="{StaticResource ToolbarButton}" />
+                    <Button Content="保存" Command="{Binding SaveCommand}" Style="{StaticResource ToolbarButton}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="9" Height="9" Margin="0,0,6,0">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#A0AEC0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                        <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsDemo}" Value="True">
+                                        <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding ConnectionText}" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding DeviceNameText}" FontSize="10.5" Margin="10,0,0,0"
+                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                               MaxWidth="280" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding DeviceNameText}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 设备信息条 -->
+        <Border Grid.Row="1" Background="#FBFCFE" BorderBrush="{StaticResource SoftBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="12,4">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="设备" Style="{StaticResource InfoLabel}" />
+                <TextBlock Text="{Binding DeviceNameText}" Style="{StaticResource InfoValue}" MaxWidth="300"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceNameText}" />
+                <TextBlock Text="序列号" Style="{StaticResource InfoLabel}" />
+                <TextBlock Text="{Binding SerialText}" Style="{StaticResource InfoValue}" />
+                <TextBlock Text="波长" Style="{StaticResource InfoLabel}" />
+                <TextBlock Text="{Binding WavelengthText}" Style="{StaticResource InfoValue}" />
+                <TextBlock Text="鼓速" Style="{StaticResource InfoLabel}" />
+                <TextBlock Text="{Binding DrumSpeedText}" Style="{StaticResource InfoValue}" />
+                <TextBlock Text="狭缝" Style="{StaticResource InfoLabel}" />
+                <TextBlock Text="{Binding SlitText}" Style="{StaticResource InfoValue}" />
+                <TextBlock Text="平均" Style="{StaticResource InfoLabel}" />
+                <TextBlock Text="{Binding AverageText}" Style="{StaticResource InfoValue}" />
+                <TextBlock Text="速率" Style="{StaticResource InfoLabel}" />
+                <TextBlock Text="{Binding FrameRateText}" Style="{StaticResource InfoValue}" />
+                <TextBlock Text="{Binding FrameInfoText}" Style="{StaticResource InfoLabel}" Margin="0" />
+            </WrapPanel>
+        </Border>
+
+        <!-- 警告条 -->
+        <Border Grid.Row="2" Background="#FFFAF0" BorderBrush="#F6D28A" BorderThickness="0,0,0,1"
+                Padding="12,5" Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Text="{Binding WarningText}" FontSize="11" Foreground="#975A16" TextWrapping="Wrap" />
+        </Border>
+
+        <!-- 主体：左结果 / 右图像 -->
+        <Grid Grid.Row="3" Margin="8,6,8,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="350" MinWidth="260" MaxWidth="560" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="*" MinWidth="380" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 计算参数 -->
+            <Border Grid.Column="0" Style="{StaticResource BeamPanelBorder}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource BeamPanelHeader}">
+                        <Grid>
+                            <TextBlock Text="Calculation Results" Style="{StaticResource BeamPanelTitle}" />
+                            <Border HorizontalAlignment="Right" Background="#DCE8F5" CornerRadius="8"
+                                    Padding="7,1">
+                                <TextBlock Text="BP209 · 扫描缝" FontSize="9.5"
+                                           Foreground="{StaticResource AccentBrush}" />
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border DockPanel.Dock="Bottom" Background="#FBFCFE" BorderBrush="{StaticResource SoftBorderBrush}"
+                            BorderThickness="0,1,0,0" Padding="8,5">
+                        <TextBlock FontSize="9.5" Foreground="{StaticResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="参数与 Thorlabs Beam 的驱动字段对应：峰值/强度中心、图像饱和度、总功率、13.5% 光束宽度、高斯强度/直径。扫描缝无 Azimuth/Orientation 参数。" />
+                    </Border>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Results}" Margin="0,2,0,2">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Border x:Name="HeaderBorder" Background="#EDF2F7" Padding="9,5"
+                                                Margin="0,5,0,1" Visibility="Collapsed">
+                                            <TextBlock Text="{Binding Name}" FontSize="10.5" FontWeight="Bold"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Border>
+
+                                        <Border x:Name="ValueRow" BorderBrush="#EEF2F6" BorderThickness="0,0,0,1"
+                                                Padding="9,3">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="86" />
+                                                    <ColumnDefinition Width="38" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="11"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="11"
+                                                           FontFamily="Consolas, Cascadia Mono"
+                                                           FontWeight="SemiBold" TextAlignment="Right"
+                                                           Foreground="#1A202C" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Unit}" FontSize="9.5"
+                                                           Margin="5,1,0,0"
+                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                            <Setter TargetName="HeaderBorder" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="ValueRow" Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent"
+                          ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" Cursor="SizeWE" />
+
+            <!-- 右侧图像：2D / 3D / 截面 各自占满整个高度，2D 默认显示 -->
+            <Border Grid.Column="2" Style="{StaticResource BeamPanelBorder}" MinHeight="320">
+                <TabControl Background="Transparent" BorderThickness="0" Padding="0">
+                    <TabItem Header="2D Projection" Style="{StaticResource BeamSmallTab}">
+                        <DockPanel Background="White">
+                            <Border DockPanel.Dock="Top" Style="{StaticResource BeamPanelHeader}">
+                                <Grid>
+                                    <TextBlock Text="2D Projection" Style="{StaticResource BeamPanelTitle}" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="倍率" FontSize="9.5" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0" />
+                                        <ComboBox x:Name="ZoomCombo" Width="62" Height="22" FontSize="9.5"
+                                                  SelectedIndex="0" SelectionChanged="ZoomCombo_SelectionChanged"
+                                                  ToolTip="固定视野放大倍数；中心始终是探测器中心，刻度随之缩放，不跟随光斑">
+                                            <ComboBoxItem Content="1×" />
+                                            <ComboBoxItem Content="2×" />
+                                            <ComboBoxItem Content="4×" />
+                                            <ComboBoxItem Content="8×" />
+                                            <ComboBoxItem Content="16×" />
+                                        </ComboBox>
+                                        <Button Content="复位 1×" Click="BtnFocusSpot_Click"
+                                                Padding="8,2" FontSize="9.5" Cursor="Hand" Margin="8,0,0,0"
+                                                Background="#EDF2F7" BorderBrush="{StaticResource SoftBorderBrush}"
+                                                ToolTip="恢复 1× 固定刻度全视野；只让光斑在固定坐标上移动" />
+                                        <TextBlock FontSize="9.5" Margin="10,0,0,0"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding DisplayRangeText}"
+                                                   ToolTip="2D 固定显示半宽；可在「设置 → 显示范围」调整。BP209 孔径 9mm，最大有效 ±4500 µm" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <controls:BeamHeatmap x:Name="Heatmap" Presentation="{Binding Presentation}"
+                                                  EmptyText="{Binding PlotEmptyText}"
+                                                  ToolTip="固定刻度 · 光斑移动 · 坐标轴不跟随" />
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="3D Profile" Style="{StaticResource BeamSmallTab}">
+                        <DockPanel Background="White">
+                            <Border DockPanel.Dock="Top" Style="{StaticResource BeamPanelHeader}">
+                                <Grid>
+                                    <TextBlock Text="3D Profile" Style="{StaticResource BeamPanelTitle}" />
+                                    <TextBlock HorizontalAlignment="Right" FontSize="9.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Text="拖动旋转 · 滚轮缩放 · 双击复位" />
+                                </Grid>
+                            </Border>
+                            <controls:BeamSurface3D Presentation="{Binding Presentation}"
+                                                    EmptyText="{Binding PlotEmptyText}" />
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="X / Y 截面" Style="{StaticResource BeamSmallTab}">
+                        <Grid Background="White">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:BeamProfileChart Grid.Column="0" Orientation="X"
+                                                       Presentation="{Binding Presentation}" />
+                            <Border Grid.Column="1" Background="{StaticResource SoftBorderBrush}" />
+                            <controls:BeamProfileChart Grid.Column="2" Orientation="Y"
+                                                       Presentation="{Binding Presentation}" />
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="4" Background="#EDF2F7" BorderBrush="{StaticResource SoftBorderBrush}"
+                BorderThickness="0,1,0,0" Padding="12,5">
+            <Grid>
+                <TextBlock VerticalAlignment="Center" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"
+                           Text="索雷博 BP209 · 扫描缝光束分析 · Thorlabs TLBP2 驱动" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding StatusText}" FontSize="10.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"
+                               MaxWidth="420" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding StatusText}" />
+                    <TextBlock Text="{Binding FrameInfoText}" FontSize="10" Margin="14,0,0,0"
+                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
