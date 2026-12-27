@@ -142,6 +142,7 @@ public sealed class AxisControlViewModel : ObservableObject
     public bool CanJog => !string.IsNullOrEmpty(AxisKey) && MotionHub.Ready;
 
     private System.Windows.Threading.DispatcherTimer? _holdTimer;
+    private Task? _continuousStartTask;
     private int _holdDirection;
     private bool _continuousStarted;
 
@@ -175,11 +176,9 @@ public sealed class AxisControlViewModel : ObservableObject
             _holdTimer?.Stop();
             _continuousStarted = true;
 
-            // 连续点动同样会被服务层按方向拦限位，这里必须把拒绝原因回显到状态栏
-            var result = await MotionHub.Service.StartJogAsync(AxisKey, _holdDirection, Speed);
-            _statusSink?.Invoke(result.Success
-                ? $"{Name} {result.Message}"
-                : $"{Name} 连续点动被拒绝：{result.Message}");
+            var capturedDirection = _holdDirection;
+            _continuousStartTask = StartContinuousJogAsync(capturedDirection);
+            await _continuousStartTask;
         };
         _holdTimer.Start();
     }
@@ -192,7 +191,7 @@ public sealed class AxisControlViewModel : ObservableObject
     /// </summary>
     public void EndJog(bool completed)
     {
-        if (!CanJog || !_jogPressed)
+        if (!_jogPressed)
             return;
 
         _jogPressed = false;
@@ -201,7 +200,11 @@ public sealed class AxisControlViewModel : ObservableObject
         if (_continuousStarted)
         {
             _continuousStarted = false;
-            _ = MotionHub.Service.StopAsync(AxisKey, emergency: false);
+            var startTask = _continuousStartTask;
+            _continuousStartTask = null;
+            _ = startTask is { IsCompleted: false }
+                ? StopJogAfterStartAsync(startTask)
+                : StopJogAsync();
         }
         else if (completed && _holdDirection != 0)
         {
@@ -229,16 +232,62 @@ public sealed class AxisControlViewModel : ObservableObject
 
     private async Task RealJogAsync(double delta)
     {
-        var result = await MotionHub.Service.JogAsync(AxisKey, delta, Speed);
-        if (result.Success)
+        try
         {
-            Position += delta; // 立即反馈；精确位置由后续轮询校正
-            _statusSink?.Invoke($"{Name} {result.Message}");
+            var result = await MotionHub.Service.JogAsync(AxisKey, delta, Speed);
+            if (result.Success)
+            {
+                Position += delta; // 立即反馈；精确位置由后续轮询校正
+                _statusSink?.Invoke($"{Name} {result.Message}");
+            }
+            else
+            {
+                _statusSink?.Invoke($"{Name} 点动被拒绝：{result.Message}");
+            }
         }
-        else
+        catch (Exception ex)
         {
-            _statusSink?.Invoke($"{Name} 点动被拒绝：{result.Message}");
+            _statusSink?.Invoke($"{Name} 点动异常：{ex.Message}");
         }
+    }
+
+    private async Task StopJogAsync()
+    {
+        try
+        {
+            var result = await MotionHub.Service.StopAsync(AxisKey, emergency: false);
+            if (!result.Success)
+                _statusSink?.Invoke($"{Name} 停止点动失败：{result.Message}");
+        }
+        catch (Exception ex)
+        {
+            _statusSink?.Invoke($"{Name} 停止点动异常：{ex.Message}");
+        }
+    }
+
+    private async Task StartContinuousJogAsync(int direction)
+    {
+        try
+        {
+            // 连续点动同样会被服务层按方向拦限位，这里必须把拒绝原因回显到状态栏。
+            var result = await MotionHub.Service.StartJogAsync(AxisKey, direction, Speed);
+            _statusSink?.Invoke(result.Success
+                ? $"{Name} {result.Message}"
+                : $"{Name} 连续点动被拒绝：{result.Message}");
+            if (!result.Success)
+                _continuousStarted = false;
+        }
+        catch (Exception ex)
+        {
+            _continuousStarted = false;
+            _statusSink?.Invoke($"{Name} 连续点动异常：{ex.Message}");
+        }
+    }
+
+    private async Task StopJogAfterStartAsync(Task startTask)
+    {
+        await startTask;
+        await StopJogAsync();
     }
 
     private async Task HomeAsync()

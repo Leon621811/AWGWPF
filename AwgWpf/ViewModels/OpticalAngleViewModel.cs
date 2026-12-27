@@ -989,79 +989,6 @@ public sealed class OpticalAngleViewModel : ObservableObject
         return true;
     }
 
-    public bool ValidateUniformAngle(out string error)
-    {
-        if (Selected is null)
-        {
-            error = "请先选择一个光角度方案";
-            return false;
-        }
-
-        if (!Validate(out error))
-            return false;
-
-        var profile = Selected.Model;
-        if (!double.IsFinite(profile.UniformAngleSpanMm) || profile.UniformAngleSpanMm <= 0)
-        {
-            error = "均匀角度几何跨度必须大于 0 mm";
-            return false;
-        }
-
-        if (!double.IsFinite(profile.UniformAngleOutputSpacingMicrons) ||
-            profile.UniformAngleOutputSpacingMicrons <= 0)
-        {
-            error = "均匀角度输出间距必须大于 0 μm";
-            return false;
-        }
-
-        if (!double.IsFinite(profile.UniformAngleCorrectionLimitDeg) ||
-            profile.UniformAngleCorrectionLimitDeg <= 0)
-        {
-            error = "均匀角度修正上限必须大于 0°";
-            return false;
-        }
-
-        if (profile.UniformAngleTimeoutSeconds is < 1 or > 3600)
-        {
-            error = "均匀角度超时需在 1~3600 秒之间";
-            return false;
-        }
-
-        if (profile.FirstChannel == profile.LastChannel)
-        {
-            error = "均匀角度首尾通道必须不同";
-            return false;
-        }
-
-        if (!profile.UseOpticalSwitch)
-        {
-            error = "均匀角度校正需要启用光开关";
-            return false;
-        }
-
-        if (ResolveAxis(profile.AngleDiffCorrectionAxis) is null)
-        {
-            error = $"首尾差校正轴「{profile.AngleDiffCorrectionAxis}」不在 Motor.ini 里";
-            return false;
-        }
-
-        try
-        {
-            _ = UniformAngleGeometry.CalculateTargetDifferenceDeg(
-                profile.UniformAngleSpanMm,
-                profile.UniformAngleOutputSpacingMicrons,
-                profile.FirstChannel,
-                profile.LastChannel);
-        }
-        catch (ArgumentException ex)
-        {
-            error = ex.Message;
-            return false;
-        }
-
-        return true;
-    }
-
     // ---------------- 执行 ----------------
 
     /// <summary>自动角度耦合：远近场测首/尾角度 → 闭环调校正轴到合格范围。</summary>
@@ -1096,44 +1023,6 @@ public sealed class OpticalAngleViewModel : ObservableObject
         {
             StatusText = $"运行异常：{ex.GetType().Name} - {ex.Message}";
             return new OpticalAngleRunner.AutoAngleResult(false, StatusText, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        }
-        finally
-        {
-            IsBusy = false;
-            _cts?.Dispose();
-            _cts = null;
-        }
-    }
-
-    public async Task<OpticalAngleRunner.UniformAngleResult> RunUniformAngleCorrectionAsync()
-    {
-        if (Selected is null || IsBusy)
-            return new OpticalAngleRunner.UniformAngleResult(false, "没有选中方案或正在运行", 0, 0, 0, 0, 0);
-
-        if (!ValidateUniformAngle(out var error))
-        {
-            StatusText = error;
-            return new OpticalAngleRunner.UniformAngleResult(false, error, 0, 0, 0, 0, 0);
-        }
-
-        var profile = Selected.Model;
-        _cts = new CancellationTokenSource();
-        IsBusy = true;
-        StatusText = $"正在执行均匀角度校正「{profile.Name}」…";
-        var progress = new Progress<string>(text => StatusText = text);
-
-        try
-        {
-            var result = await Task.Run(() => OpticalAngleRunner.RunUniformAngleCorrectionAsync(
-                    profile, progress, _cts.Token))
-                .ConfigureAwait(true);
-            StatusText = result.Summary;
-            return result;
-        }
-        catch (Exception ex)
-        {
-            StatusText = $"均匀角度运行异常：{ex.GetType().Name} - {ex.Message}";
-            return new OpticalAngleRunner.UniformAngleResult(false, StatusText, 0, 0, 0, 0, 0);
         }
         finally
         {

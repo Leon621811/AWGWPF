@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.ComponentModel;
 using AwgWpf.Uv;
 
 namespace AwgWpf.Views;
@@ -15,6 +16,9 @@ public partial class UvMachineWindow : Window
     private DateTime _timerDeadline;
     private bool _loading;
     private bool _busy;
+    private CancellationTokenSource? _timedCts;
+    private Task? _timedTask;
+    private bool _closeAfterTimedStop;
 
     /// 构造窗口并初始化组件。
     public UvMachineWindow()
@@ -35,6 +39,7 @@ public partial class UvMachineWindow : Window
             UvMachineHub.Service.ConnectionChanged -= OnServiceChanged;
             UvMachineHub.Service.StateChanged -= OnServiceChanged;
         };
+        Closing += Window_Closing;
 
         LoadProtocols();
         LoadChannels();
@@ -138,6 +143,9 @@ public partial class UvMachineWindow : Window
 
     private async Task ConnectAsync()
     {
+        if (_busy)
+            return;
+
         var port = PortCombo.SelectedItem as string ?? PortCombo.Text;
         if (string.IsNullOrWhiteSpace(port))
         {
@@ -174,9 +182,21 @@ public partial class UvMachineWindow : Window
 
     private async void BtnDisconnect_Click(object sender, RoutedEventArgs e)
     {
+        if (_busy && _timedTask is null)
+            return;
+
         StopTimer();
         try
         {
+            try
+            {
+                await StopTimedOperationAsync(turnOff: true);
+            }
+            catch (Exception ex)
+            {
+                ActionHint.Text = $"计时停止时熄灯失败：{ex.Message}";
+                UvMachineLog.Write($"断开前熄灯失败：{ex.GetType().Name} - {ex.Message}");
+            }
             await UvMachineHub.Service.DisconnectAsync();
             ActionHint.Text = "已断开 UV 机。";
         }
@@ -193,19 +213,21 @@ public partial class UvMachineWindow : Window
             return;
 
         StopTimer();
+        await StopTimedOperationAsync(turnOff: false);
         await RunGuarded(() => UvMachineHub.Service.SetStateAsync(true), "已点亮。");
     }
 
     private async void BtnOff_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy)
+        if (_busy && _timedTask is null)
             return;
 
         StopTimer();
+        await StopTimedOperationAsync(turnOff: false);
         await RunGuarded(() => UvMachineHub.Service.SetStateAsync(false), "已熄灭。");
     }
 
-    private void BtnTimed_Click(object sender, RoutedEventArgs e)
+    private async void BtnTimed_Click(object sender, RoutedEventArgs e)
     {
         if (_busy)
             return;
@@ -223,6 +245,9 @@ public partial class UvMachineWindow : Window
         _settings.TimeSeconds = seconds;
         UvMachineHub.UpdateSettings(_settings);
 
+        var cts = new CancellationTokenSource();
+        _timedCts = cts;
+        _busy = true;
         _timerDeadline = DateTime.Now.AddSeconds(seconds);
         _timer.Start();
         UpdateTimerText();
@@ -230,26 +255,34 @@ public partial class UvMachineWindow : Window
             ? $"当前协议（{service.Protocol}）为脉冲触发，等同于发送一次触发（{seconds} 秒后复位状态显示）。"
             : $"已按 {seconds} 秒点亮，到时自动熄灭。";
 
-        // 不阻塞界面：后台计时，结束时自动熄灭
-        _ = Task.Run(async () =>
+        var timedTask = service.TurnOnForAsync(seconds, cts.Token);
+        _timedTask = timedTask;
+        UpdateStatus();
+        try
         {
-            try
+            await timedTask;
+        }
+        catch (OperationCanceledException)
+        {
+            // 手动熄灭、断开或关闭窗口时取消计时。
+        }
+        catch (Exception ex)
+        {
+            ActionHint.Text = ex.Message;
+            UvMachineLog.Write($"计时点亮失败：{ex.GetType().Name} - {ex.Message}");
+        }
+        finally
+        {
+            if (ReferenceEquals(_timedTask, timedTask))
             {
-                await service.TurnOnForAsync(seconds);
+                _timedTask = null;
+                _timedCts?.Dispose();
+                _timedCts = null;
+                _busy = false;
             }
-            catch (Exception ex)
-            {
-                Post(() => ActionHint.Text = ex.Message);
-            }
-            finally
-            {
-                Post(() =>
-                {
-                    StopTimer();
-                    UpdateStatus();
-                });
-            }
-        });
+            StopTimer();
+            UpdateStatus();
+        }
     }
 
     private void Post(Action action)
@@ -308,6 +341,49 @@ public partial class UvMachineWindow : Window
         TimerText.Text = "";
     }
 
+    private async Task StopTimedOperationAsync(bool turnOff)
+    {
+        var task = _timedTask;
+        if (task is null)
+            return;
+
+        _timedCts?.Cancel();
+        try
+        {
+            await task;
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is expected when a manual command replaces timed operation.
+        }
+        catch (Exception ex)
+        {
+            UvMachineLog.Write($"停止计时任务时出错：{ex.GetType().Name} - {ex.Message}");
+        }
+
+        if (turnOff && UvMachineHub.Service.IsConnected)
+            await UvMachineHub.Service.SetStateAsync(false);
+    }
+
+    private async void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_timedTask is null || _closeAfterTimedStop)
+            return;
+
+        e.Cancel = true;
+        StopTimer();
+        try
+        {
+            await StopTimedOperationAsync(turnOff: true);
+        }
+        catch (Exception ex)
+        {
+            UvMachineLog.Write($"关闭 UV 窗口时熄灯失败：{ex.GetType().Name} - {ex.Message}");
+        }
+        _closeAfterTimedStop = true;
+        Close();
+    }
+
     private void Timer_Tick(object? sender, EventArgs e)
     {
         var remaining = _timerDeadline - DateTime.Now;
@@ -353,7 +429,8 @@ public partial class UvMachineWindow : Window
             BtnConnect.IsEnabled = false;
             BtnDisconnect.IsEnabled = true;
             BtnOn.IsEnabled = !_busy;
-            BtnOff.IsEnabled = !_busy;
+            // 计时点亮期间仍允许手动熄灯，以便操作员提前停止。
+            BtnOff.IsEnabled = !_busy || _timedTask is not null;
             BtnTimed.IsEnabled = !_busy;
         }
         else

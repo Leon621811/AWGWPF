@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using AwgWpf.Beam;
 
 namespace AwgWpf.Views;
@@ -44,7 +45,7 @@ public partial class BeamProfilerSettingsWindow : Window
         LoadToUi(defaults);
     }
 
-    private void BtnSave_Click(object sender, RoutedEventArgs e)
+    private async void BtnSave_Click(object sender, RoutedEventArgs e)
     {
         if (!TryParseDouble(SpeedBox.Text, out var speed) || !double.IsFinite(speed) || speed is < 2 or > 20)
         {
@@ -99,8 +100,23 @@ public partial class BeamProfilerSettingsWindow : Window
             AutoStart = AutoStartCheck.IsChecked == true
         };
 
-        BeamProfilerHub.UpdateSettings(updated);
-        DialogResult = true;
+        try
+        {
+            if (sender is Button button)
+                button.IsEnabled = false;
+            await BeamProfilerHub.UpdateSettingsAsync(updated);
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"保存 BP209 设置或下发到设备失败：{ex.Message}",
+                "BP209 设置", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (sender is Button button)
+                button.IsEnabled = true;
+        }
     }
 
     private static bool TryParseDouble(string text, out double value)

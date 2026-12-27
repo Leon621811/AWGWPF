@@ -14,6 +14,8 @@ public partial class BeamSpotXyWindow : Window
     private readonly BeamSpotXyViewModel _viewModel;
     private readonly DispatcherTimer _liveTimer;
     private bool _closeConfirmed;
+    private bool _liveBusy;
+    private bool _closed;
 
     /// 构造窗口并初始化组件。
     public BeamSpotXyWindow()
@@ -26,13 +28,37 @@ public partial class BeamSpotXyWindow : Window
         {
             Interval = TimeSpan.FromMilliseconds(500)
         };
-        _liveTimer.Tick += async (_, _) => await _viewModel.RefreshLiveAsync();
+        _liveTimer.Tick += async (_, _) => await RefreshLiveAsync();
         Loaded += async (_, _) =>
         {
             _liveTimer.Start();
-            await _viewModel.RefreshLiveAsync();
+            await RefreshLiveAsync();
         };
-        Closed += (_, _) => _liveTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _liveTimer.Stop();
+        };
+    }
+
+    private async Task RefreshLiveAsync()
+    {
+        if (_closed || _liveBusy)
+            return;
+
+        _liveBusy = true;
+        try
+        {
+            await _viewModel.RefreshLiveAsync();
+        }
+        catch (Exception ex)
+        {
+            _viewModel.LiveText = $"—（刷新失败：{ex.Message}）";
+        }
+        finally
+        {
+            _liveBusy = false;
+        }
     }
 
     private void BtnAdd_Click(object sender, RoutedEventArgs e) => _viewModel.AddProfile();
@@ -53,7 +79,7 @@ public partial class BeamSpotXyWindow : Window
 
     private async void BtnRead_Click(object sender, RoutedEventArgs e)
     {
-        await _viewModel.RefreshLiveAsync();
+        await RefreshLiveAsync();
         _viewModel.StatusText = "实时读数：" + _viewModel.LiveText;
     }
 

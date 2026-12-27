@@ -35,6 +35,8 @@ public partial class MainWindow : Window
         UvMachineHub.Service.StateChanged += OnUvMachineChanged;
         Closed += (_, _) =>
         {
+            if (DataContext is MainViewModel viewModel)
+                viewModel.StopBackgroundPolling();
             OpticalSwitchHub.Service.ConnectionChanged -= OnOpticalSwitchChanged;
             OpticalSwitchHub.Service.ChannelChanged -= OnOpticalSwitchChanged;
             UvMachineHub.Service.ConnectionChanged -= OnUvMachineChanged;

@@ -226,6 +226,8 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private bool _pollingStarted;
+    private bool _backgroundStopped;
+    private DispatcherTimer? _positionTimer;
     private DispatcherTimer? _pressureTimer;
     private int _pressureBusy;
 
@@ -365,7 +367,7 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private async Task RefreshPressureAsync()
     {
-        if (Interlocked.Exchange(ref _pressureBusy, 1) != 0)
+        if (_backgroundStopped || Interlocked.Exchange(ref _pressureBusy, 1) != 0)
             return;
 
         try
@@ -386,6 +388,8 @@ public sealed class MainViewModel : ObservableObject
 
             PressureSensorName = sensor.Name;
             var reading = await SensorService.ReadAsync(sensor).ConfigureAwait(true);
+            if (_backgroundStopped)
+                return;
             PressureOk = reading.Ok;
             _pressureRefreshed = true;
             PressureText = reading.Ok
@@ -395,6 +399,8 @@ public sealed class MainViewModel : ObservableObject
         }
         catch
         {
+            if (_backgroundStopped)
+                return;
             PressureOk = false;
             _pressureRefreshed = true;
             PressureText = "—（读不到）";
@@ -411,7 +417,7 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private void StartPressurePolling()
     {
-        if (_pressureTimer is not null)
+        if (_pressureTimer is not null || _backgroundStopped)
             return;
 
         _pressureTimer = new DispatcherTimer(DispatcherPriority.Background)
@@ -446,18 +452,18 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>300ms 轮询一次真实位置与限位状态（仅卡就绪时），把点动的乐观显示校正为回读值。</summary>
     private void StartPositionPolling()
     {
-        if (_pollingStarted)
+        if (_pollingStarted || _backgroundStopped)
             return;
 
         _pollingStarted = true;
-        var timer = new DispatcherTimer(DispatcherPriority.Background)
+        _positionTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(300)
         };
 
-        timer.Tick += async (_, _) =>
+        _positionTimer.Tick += async (_, _) =>
         {
-            if (Interlocked.Exchange(ref _positionPollBusy, 1) != 0)
+            if (_backgroundStopped || Interlocked.Exchange(ref _positionPollBusy, 1) != 0)
                 return;
 
             try
@@ -476,12 +482,20 @@ public sealed class MainViewModel : ObservableObject
                         continue;
 
                     var (ok, position) = await MotionHub.Service.ReadPositionAsync(axis.AxisKey);
+                    if (_backgroundStopped)
+                        return;
                     if (ok)
                         axis.Position = position;
 
                     // 限位状态按正/负分开显示：点动被拒时一眼能看出是哪一侧压住了
                     axis.LimitState = await MotionHub.Service.ReadLimitStateAsync(axis.AxisKey);
+                    if (_backgroundStopped)
+                        return;
                 }
+            }
+            catch
+            {
+                // 位置/限位轮询失败不影响操作流程；下一周期继续读取。
             }
             finally
             {
@@ -489,7 +503,21 @@ public sealed class MainViewModel : ObservableObject
             }
         };
 
-        timer.Start();
+        _positionTimer.Start();
+    }
+
+    /// <summary>主窗口关闭时停止后台轮询并解除全局配置事件订阅。</summary>
+    public void StopBackgroundPolling()
+    {
+        if (_backgroundStopped)
+            return;
+
+        _backgroundStopped = true;
+        _clock.Stop();
+        _safety.Stop();
+        _positionTimer?.Stop();
+        _pressureTimer?.Stop();
+        SensorHub.RefreshIntervalChanged -= OnSensorRefreshIntervalChanged;
     }
 
     private void AppendStatus(string message)
@@ -716,7 +744,7 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private async Task OnSafetyTickAsync()
     {
-        if (Interlocked.Exchange(ref _safetyBusy, 1) != 0)
+        if (_backgroundStopped || Interlocked.Exchange(ref _safetyBusy, 1) != 0)
             return;
 
         if (!MotionHub.CardReady)
@@ -728,6 +756,8 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var alarms = await CollectAlarmsAsync();
+            if (_backgroundStopped)
+                return;
             var text = string.Join("；", alarms);
 
             if (!string.Equals(text, _lastAlarmText, StringComparison.Ordinal))

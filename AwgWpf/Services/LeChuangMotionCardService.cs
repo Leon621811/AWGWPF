@@ -14,6 +14,10 @@ public sealed class LeChuangMotionCardService : IMotionCardService
     // 初始化超时上限：厂商 DLL 的 auto_set/init_board 可能阻塞（如卡未插好），
     // 超时后放弃等待并把后台任务隔离，避免 UI 永久卡死。
     private const int InitTimeoutSeconds = 15;
+    private readonly object _initializationGate = new();
+    private bool _initializationInProgress;
+    private bool _shutdownRequested;
+    private CancellationTokenSource? _activeInitializationCts;
 
     /// <summary>设备显示名。</summary>
     public string DisplayName => "乐创运动控制卡";
@@ -35,16 +39,66 @@ public sealed class LeChuangMotionCardService : IMotionCardService
     {
         var log = new List<string>();
         void Add(string message) => log.Add($"[{DateTime.Now:HH:mm:ss}] {message}");
+        using var initCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        initCts.CancelAfter(TimeSpan.FromSeconds(InitTimeoutSeconds));
+
+        lock (_initializationGate)
+        {
+            if (_shutdownRequested)
+            {
+                Add("拒绝初始化：运动卡服务已进入退出释放流程。");
+                return Fail(log, "运动卡服务正在关闭", simulated: false);
+            }
+
+            if (IsReady && Result is not null)
+                return Result;
+
+            if (_initializationInProgress)
+            {
+                Add("拒绝重复初始化：上一轮调用仍在运动卡厂商驱动中执行，尚未返回。请等待后重试。");
+                return Fail(log, "上一轮运动卡初始化仍在执行，当前不能重试", simulated: false);
+            }
+
+            _initializationInProgress = true;
+            _activeInitializationCts = initCts;
+        }
 
         Add($"正在加载驱动库 {DllName} …");
 
         MotionCardInitResult result;
         Task<MotionCardInitResult>? work = null;
-        using var initCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        initCts.CancelAfter(TimeSpan.FromSeconds(InitTimeoutSeconds));
         try
         {
             work = Task.Run(() => InitializeCore(log, Add, initCts.Token), CancellationToken.None);
+            _ = work.ContinueWith(
+                _ =>
+                {
+                    bool releaseAfterInitialization;
+                    lock (_initializationGate)
+                    {
+                        _initializationInProgress = false;
+                        if (ReferenceEquals(_activeInitializationCts, initCts))
+                            _activeInitializationCts = null;
+                        releaseAfterInitialization = _shutdownRequested;
+                        if (releaseAfterInitialization)
+                            IsReady = false;
+                    }
+
+                    if (releaseAfterInitialization)
+                    {
+                        try
+                        {
+                            Motion.NativeCardGate.RunSync(() => LtMc.exit_set(), timeoutMs: 5000);
+                        }
+                        catch
+                        {
+                            // 退出期间的迟到初始化清理是 best effort。
+                        }
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
             var finished = await Task.WhenAny(
                 work,
                 Task.Delay(Timeout.InfiniteTimeSpan, initCts.Token)).ConfigureAwait(true);
@@ -71,6 +125,11 @@ public sealed class LeChuangMotionCardService : IMotionCardService
         }
         catch (Exception ex)
         {
+            if (work is null)
+            {
+                lock (_initializationGate)
+                    _initializationInProgress = false;
+            }
             Add($"初始化异常：{ex.GetType().Name} - {ex.Message}");
 
             if (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
@@ -115,13 +174,45 @@ public sealed class LeChuangMotionCardService : IMotionCardService
     /// </summary>
     public Task ShutdownAsync()
     {
+        CancellationTokenSource? activeInitialization;
+        lock (_initializationGate)
+        {
+            _shutdownRequested = true;
+            if (_initializationInProgress)
+            {
+                activeInitialization = _activeInitializationCts;
+            }
+            else
+            {
+                activeInitialization = null;
+            }
+        }
+
+        if (activeInitialization is not null)
+        {
+            try
+            {
+                activeInitialization.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // 初始化等待已结束，后台驱动调用仍可能在返回途中。
+            }
+            return Task.CompletedTask;
+        }
+
         if (!IsReady)
             return Task.CompletedTask;
 
         try
         {
-            Motion.MotionStopCoordinator.StopAllBlocking(emergency: true);
-            LtMc.exit_set();
+            var stop = Motion.MotionStopCoordinator.StopAllBlocking(emergency: true);
+            if (!stop.Success)
+                AwgWpf.Infrastructure.Logging.Log.For("MotorSafety").Error(stop.Message);
+
+            // 停轴入口刻意绕过普通调用门闩；释放库句柄则必须等待所有已进入的
+            // 位置/IO/运动调用退出，避免 exit_set 与仍在执行的原生调用并发。
+            Motion.NativeCardGate.RunSync(() => LtMc.exit_set(), timeoutMs: 5000);
         }
         catch
         {

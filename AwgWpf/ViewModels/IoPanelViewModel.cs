@@ -47,6 +47,8 @@ public sealed class IoPanelViewModel : ObservableObject
     private int _card = 1;
     private string _statusText = "就绪";
     private string _readyText;
+    private int _refreshBusy;
+    private bool _pollingStopped;
 
     public IoPanelViewModel(IIoService? io = null)
     {
@@ -70,7 +72,11 @@ public sealed class IoPanelViewModel : ObservableObject
         _poll.Start();
     }
 
-    public void StopPolling() => _poll.Stop();
+    public void StopPolling()
+    {
+        _pollingStopped = true;
+        _poll.Stop();
+    }
 
     public ObservableCollection<IoBitViewModel> Outputs { get; } = new();
     public ObservableCollection<IoBitViewModel> Inputs { get; } = new();
@@ -137,29 +143,51 @@ public sealed class IoPanelViewModel : ObservableObject
     /// 刷新Async。
     public async Task RefreshAsync()
     {
-        if (!_io.IsReady)
-        {
-            StatusText = "模拟模式：未连接控制卡，不读取 IO";
+        if (_pollingStopped || Interlocked.Exchange(ref _refreshBusy, 1) != 0)
             return;
-        }
 
-        var (okIn, maskIn) = await _io.ReadInputsAsync(_card);
-        if (okIn)
+        var card = _card;
+        var inputs = Inputs.ToArray();
+        var outputs = Outputs.ToArray();
+        try
         {
-            // 输入低电平为有效（与原工程 GetDOValue 一致）
-            for (var i = 0; i < Inputs.Count; i++)
-                Inputs[i].On = (maskIn & (1 << i)) == 0;
-        }
+            if (!_io.IsReady)
+            {
+                StatusText = "模拟模式：未连接控制卡，不读取 IO";
+                return;
+            }
 
-        var (okOut, maskOut) = await _io.ReadOutputsAsync(_card);
-        if (okOut)
+            var (okIn, maskIn) = await _io.ReadInputsAsync(card);
+            if (_pollingStopped || card != _card)
+                return;
+            if (okIn)
+            {
+                // 输入低电平为有效（与原工程 GetDOValue 一致）
+                for (var i = 0; i < inputs.Length; i++)
+                    inputs[i].On = (maskIn & (1 << i)) == 0;
+            }
+
+            var (okOut, maskOut) = await _io.ReadOutputsAsync(card);
+            if (_pollingStopped || card != _card)
+                return;
+            if (okOut)
+            {
+                for (var i = 0; i < outputs.Length; i++)
+                    outputs[i].On = (maskOut & (1 << i)) != 0;
+            }
+
+            StatusText = okIn || okOut
+                ? $"卡 {card}：输入 0x{maskIn:X3} / 输出 0x{maskOut:X3}"
+                : $"卡 {card}：读取 IO 失败";
+        }
+        catch (Exception ex)
         {
-            for (var i = 0; i < Outputs.Count; i++)
-                Outputs[i].On = (maskOut & (1 << i)) != 0;
+            if (!_pollingStopped)
+                StatusText = $"卡 {card}：读取 IO 异常（{ex.Message}）";
         }
-
-        StatusText = okIn || okOut
-            ? $"卡 {_card}：输入 0x{maskIn:X3} / 输出 0x{maskOut:X3}"
-            : $"卡 {_card}：读取 IO 失败";
+        finally
+        {
+            Interlocked.Exchange(ref _refreshBusy, 0);
+        }
     }
 }

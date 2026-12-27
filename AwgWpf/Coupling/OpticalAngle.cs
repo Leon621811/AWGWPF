@@ -372,20 +372,6 @@ public sealed class OpticalAngleProfile
     /// <summary>阻尼（0.3~1）：每步只走误差的这么多，防止过冲。</summary>
     public double AngleDamping { get; set; } = 0.9;
 
-    // ---------------- 均匀角度几何校正 ----------------
-
-    /// <summary>均匀角度计算的几何跨度（mm）。</summary>
-    public double UniformAngleSpanMm { get; set; } = 35;
-
-    /// <summary>相邻输出通道的实际中心间距（μm）。</summary>
-    public double UniformAngleOutputSpacingMicrons { get; set; } = 127;
-
-    /// <summary>单次均匀角度校正允许的最大角度误差（度）。</summary>
-    public double UniformAngleCorrectionLimitDeg { get; set; } = 0.2;
-
-    /// <summary>均匀角度测量和运动的总超时（秒）。</summary>
-    public int UniformAngleTimeoutSeconds { get; set; } = 120;
-
     /// 判据的中文显示文本。
     public string MetricText => BeamSpotMetrics.ToText(Metric);
 
@@ -596,10 +582,6 @@ public sealed class OpticalAngleStore
             sb.AppendLine($"角度最大步={p.AngleMaxStepDeg.ToString("0.####")}");
             sb.AppendLine($"角度迭代={p.AngleMaxIterations}");
             sb.AppendLine($"角度阻尼={p.AngleDamping.ToString("0.####")}");
-            sb.AppendLine($"均匀角度跨度mm={p.UniformAngleSpanMm.ToString("0.####")}");
-            sb.AppendLine($"均匀角度输出间距μm={p.UniformAngleOutputSpacingMicrons.ToString("0.####")}");
-            sb.AppendLine($"均匀角度修正上限={p.UniformAngleCorrectionLimitDeg.ToString("0.####")}");
-            sb.AppendLine($"均匀角度超时秒={p.UniformAngleTimeoutSeconds}");
             sb.AppendLine();
         }
 
@@ -685,10 +667,6 @@ public sealed class OpticalAngleStore
             case "角度最大步": if (double.TryParse(value, out var am)) p.AngleMaxStepDeg = am; break;
             case "角度迭代": if (int.TryParse(value, out var ai)) p.AngleMaxIterations = ai; break;
             case "角度阻尼": if (double.TryParse(value, out var adm)) p.AngleDamping = adm; break;
-            case "均匀角度跨度mm": if (double.TryParse(value, out var uas)) p.UniformAngleSpanMm = uas; break;
-            case "均匀角度输出间距μm": if (double.TryParse(value, out var uos)) p.UniformAngleOutputSpacingMicrons = uos; break;
-            case "均匀角度修正上限": if (double.TryParse(value, out var ucl)) p.UniformAngleCorrectionLimitDeg = ucl; break;
-            case "均匀角度超时秒": if (int.TryParse(value, out var uts)) p.UniformAngleTimeoutSeconds = uts; break;
         }
     }
 }

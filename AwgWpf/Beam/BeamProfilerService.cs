@@ -56,6 +56,7 @@ public sealed class BeamProfilerService : IDisposable
     private bool _loggedRawArrays;
     private DateTime _lastProfilesAt;
     private volatile bool _connected;
+    private volatile bool _disposing;
     private volatile bool _disposed;
 
     /// 构造服务：settingsProvider 提供最新采集设置。
@@ -95,14 +96,20 @@ public sealed class BeamProfilerService : IDisposable
     /// 释放设备资源。
     public void Dispose()
     {
-        if (_disposed)
-            return;
-
-        try
+        Thread? worker;
+        TaskCompletionSource<bool>? done = null;
+        lock (_workerGate)
         {
-            if (_worker is not null)
+            if (_disposed || _disposing)
+                return;
+
+            // 先封住入口，再排断开命令；保证断开之后队列里不会再出现新驱动调用。
+            _disposing = true;
+            worker = _worker;
+            if (worker is not null)
             {
-                var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                done = completion;
                 try
                 {
                     _queue.Add(() =>
@@ -113,40 +120,29 @@ public sealed class BeamProfilerService : IDisposable
                         }
                         finally
                         {
-                            done.TrySetResult(true);
+                            completion.TrySetResult(true);
                         }
                     });
                 }
                 catch (InvalidOperationException)
                 {
-                    done.TrySetResult(true);
+                    completion.TrySetResult(true);
                 }
-
-                done.Task.Wait(TimeSpan.FromSeconds(2));
             }
         }
-        catch
-        {
-            // 退出时关闭设备失败不阻塞程序退出
-        }
 
-        _disposed = true;
-        try
+        if (done is not null && !done.Task.Wait(TimeSpan.FromSeconds(5)))
+            BeamProfilerLog.Write("BP209 释放超时：工作线程未能在 5 秒内完成断开；不再接受新设备命令。");
+
+        lock (_workerGate)
         {
+            _disposed = true;
             _queue.CompleteAdding();
         }
-        catch
-        {
-            // ignore
-        }
 
-        try
+        if (worker is not null && !worker.Join(TimeSpan.FromSeconds(2)))
         {
-            _worker?.Join(TimeSpan.FromSeconds(2));
-        }
-        catch
-        {
-            // ignore
+            BeamProfilerLog.Write("BP209 释放超时：STA 工作线程在关闭队列后仍未退出。");
         }
     }
 
@@ -154,36 +150,40 @@ public sealed class BeamProfilerService : IDisposable
 
     private Task<T> InvokeAsync<T>(Func<T> body, CancellationToken cancellationToken = default)
     {
-        if (_disposed)
-            return Task.FromException<T>(new ObjectDisposedException(nameof(BeamProfilerService)));
         if (cancellationToken.IsCancellationRequested)
             return Task.FromCanceled<T>(cancellationToken);
 
-        EnsureWorker();
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        try
+        lock (_workerGate)
         {
-            _queue.Add(() =>
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    tcs.TrySetCanceled(cancellationToken);
-                    return;
-                }
+            if (_disposing || _disposed)
+                return Task.FromException<T>(new ObjectDisposedException(nameof(BeamProfilerService)));
 
-                try
+            EnsureWorker();
+            try
+            {
+                _queue.Add(() =>
                 {
-                    tcs.TrySetResult(body());
-                }
-                catch (Exception ex)
-                {
-                    tcs.TrySetException(ex);
-                }
-            });
-        }
-        catch (InvalidOperationException)
-        {
-            tcs.TrySetException(new ObjectDisposedException(nameof(BeamProfilerService)));
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        tcs.TrySetCanceled(cancellationToken);
+                        return;
+                    }
+
+                    try
+                    {
+                        tcs.TrySetResult(body());
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.TrySetException(ex);
+                    }
+                });
+            }
+            catch (InvalidOperationException)
+            {
+                tcs.TrySetException(new ObjectDisposedException(nameof(BeamProfilerService)));
+            }
         }
 
         return tcs.Task;

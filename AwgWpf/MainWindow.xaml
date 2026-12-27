@@ -81,7 +81,7 @@
                     <MenuItem Header="找最小光斑设置..." Click="BtnBeamSpot_Click" />
                     <MenuItem Header="XY轴找最小光斑..." Click="BtnBeamSpotXy_Click" />
                     <MenuItem Header="多通道找最小光斑..." Click="BtnBeamSpotFind_Click" />
-                    <MenuItem Header="光角度、均匀角度设置..." Click="BtnOpticalAngle_Click" />
+                    <MenuItem Header="光角度/发散角计算设置..." Click="BtnOpticalAngle_Click" />
                     <MenuItem Header="电爪设置..." Click="BtnGripper_Click" />
                     <MenuItem Header="耦合流程设置..." Click="BtnCouplingFlows_Click" />
                 </MenuItem>

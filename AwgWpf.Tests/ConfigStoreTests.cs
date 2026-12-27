@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-using AwgWpf.Coupling;
 using AwgWpf.Infrastructure.Storage;
 using AwgWpf.Io;
 using AwgWpf.Motor;
@@ -18,40 +17,6 @@ public sealed class ConfigStoreTests
         Assert.NotEqual(
             Path.GetFullPath(AppPaths.LegacyConfigurationDirectory),
             Path.GetFullPath(AppPaths.ConfigurationDirectory));
-    }
-
-    [Fact]
-    public void OpticalAngleStorePersistsUniformAngleSettings()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), "awg-optical-angle-tests-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, "OpticalAngle.ini");
-
-        try
-        {
-            var store = new OpticalAngleStore(path);
-            store.Save(new[]
-            {
-                new OpticalAngleProfile
-                {
-                    Name = "均匀角度",
-                    UniformAngleSpanMm = 42.5,
-                    UniformAngleOutputSpacingMicrons = 125.5,
-                    UniformAngleCorrectionLimitDeg = 0.15,
-                    UniformAngleTimeoutSeconds = 90
-                }
-            });
-
-            var loaded = Assert.Single(new OpticalAngleStore(path).Load());
-            Assert.Equal(42.5, loaded.UniformAngleSpanMm, 4);
-            Assert.Equal(125.5, loaded.UniformAngleOutputSpacingMicrons, 4);
-            Assert.Equal(0.15, loaded.UniformAngleCorrectionLimitDeg, 4);
-            Assert.Equal(90, loaded.UniformAngleTimeoutSeconds);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
     }
 
     [Fact]

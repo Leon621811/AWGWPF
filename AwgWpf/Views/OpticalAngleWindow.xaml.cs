@@ -73,42 +73,6 @@ public partial class OpticalAngleWindow : Window
             result.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
 
-    private async void BtnUniformAngle_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_viewModel.ValidateUniformAngle(out var error))
-        {
-            MessageBox.Show(this, error, "均匀角度校正", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-        var profile = _viewModel.Selected!.Model;
-        var target = UniformAngleGeometry.CalculateTargetDifferenceDeg(
-            profile.UniformAngleSpanMm,
-            profile.UniformAngleOutputSpacingMicrons,
-            profile.FirstChannel,
-            profile.LastChannel);
-        var farMove = profile.MoveFarAxis
-            ? $"会移动远场轴「{profile.FarAxisName}」"
-            : "远场位置按当前设置使用，不自动移动";
-        var message = $"即将按「{profile.Name}」执行均匀角度校正：\n\n" +
-                      $"  几何跨度：{profile.UniformAngleSpanMm:0.###} mm\n" +
-                      $"  输出间距：{profile.UniformAngleOutputSpacingMicrons:0.###} μm\n" +
-                      $"  CH{profile.FirstChannel}→CH{profile.LastChannel} 目标首尾角差：{target:+0.####;-0.####}°\n" +
-                      $"  校正轴：{profile.AngleDiffCorrectionAxis}，角度修正上限：±{profile.UniformAngleCorrectionLimitDeg:0.####}°\n" +
-                      $"  超时：{profile.UniformAngleTimeoutSeconds} 秒\n\n" +
-                      $"将测量首尾通道、试探并复位校正轴，再执行限幅修正并用 BP209 复测验证；{farMove}。" +
-                      "\n确认现场安全后继续？";
-
-        if (MessageBox.Show(this, message, "均匀角度校正",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
-
-        var result = await _viewModel.RunUniformAngleCorrectionAsync();
-        MessageBox.Show(this, result.Summary, "均匀角度校正",
-            MessageBoxButton.OK,
-            result.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
-    }
-
     private async void BtnRun_Click(object sender, RoutedEventArgs e)
     {
         if (_viewModel.Selected is null)

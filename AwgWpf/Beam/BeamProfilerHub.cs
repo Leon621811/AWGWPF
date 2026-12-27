@@ -22,23 +22,15 @@ public static class BeamProfilerHub
     /// 配置存储实例。
     public static BeamProfilerSettingsStore Store => _store;
 
-    /// 更新设置并写回配置文件。
-    public static void UpdateSettings(BeamProfilerSettings settings)
+    /// 更新设置、持久化，并等待已连接设备完成参数下发。
+    public static async Task UpdateSettingsAsync(BeamProfilerSettings settings)
     {
         var copy = settings.Clone();
         copy.Normalize();
+        _store.Save(copy);
         _settings = copy;
-        try
-        {
-            _store.Save(copy);
-        }
-        catch
-        {
-            // 保存失败不阻断本次使用；界面会显示当前设置
-        }
-
         if (_service.IsConnected)
-            _ = ApplyToDeviceAsync(copy);
+            await _service.ApplySettingsAsync(copy).ConfigureAwait(false);
     }
 
     /// 记住最近连接的设备资源串，供下次自动连接。
@@ -46,18 +38,15 @@ public static class BeamProfilerHub
     {
         var copy = _settings.Clone();
         copy.Resource = resource ?? "";
-        UpdateSettings(copy);
-    }
-
-    private static async Task ApplyToDeviceAsync(BeamProfilerSettings settings)
-    {
+        copy.Normalize();
+        _settings = copy;
         try
         {
-            await _service.ApplySettingsAsync(settings).ConfigureAwait(false);
+            _store.Save(copy);
         }
-        catch
+        catch (Exception ex)
         {
-            // 设备可能刚好断开；状态由主界面下一次刷新提示
+            BeamProfilerLog.Write($"保存最近连接的 BP209 资源失败：{ex.GetType().Name} - {ex.Message}");
         }
     }
 }

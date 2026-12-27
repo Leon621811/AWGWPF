@@ -130,7 +130,7 @@ public partial class App : Application
         try
         {
             Task.Run(() => Beam.BeamProfilerHub.Service.Dispose())
-                .Wait(TimeSpan.FromSeconds(3));
+                .Wait(TimeSpan.FromSeconds(8));
         }
         catch
         {

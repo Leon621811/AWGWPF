@@ -20,6 +20,8 @@ public partial class BeamSpotWindow : Window
     private readonly BeamSpotViewModel _viewModel;
     private readonly DispatcherTimer _liveTimer;
     private bool _closeConfirmed;
+    private bool _liveBusy;
+    private bool _closed;
 
     public BeamSpotWindow()
     {
@@ -45,6 +47,7 @@ public partial class BeamSpotWindow : Window
 
         Closed += (_, _) =>
         {
+            _closed = true;
             _liveTimer.Stop();
             BeamSpotCurveHub.Updated -= OnCurveUpdated;
         };
@@ -55,6 +58,10 @@ public partial class BeamSpotWindow : Window
 
     private async Task RefreshLiveAsync()
     {
+        if (_closed || _liveBusy)
+            return;
+
+        _liveBusy = true;
         try
         {
             if (_viewModel.IsBusy)
@@ -76,6 +83,10 @@ public partial class BeamSpotWindow : Window
         catch
         {
             // 刷新失败不影响窗口
+        }
+        finally
+        {
+            _liveBusy = false;
         }
     }
 

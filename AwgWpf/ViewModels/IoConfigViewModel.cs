@@ -248,6 +248,8 @@ public sealed class IoConfigViewModel : ObservableObject
 
     private IoConfigRow? _selectedRow;
     private string _statusText = "";
+    private int _refreshBusy;
+    private bool _pollingStopped;
 
     public IoConfigViewModel(IIoService io, IoConfigStore store)
     {
@@ -339,7 +341,11 @@ public sealed class IoConfigViewModel : ObservableObject
         }
     }
 
-    public void StopPolling() => _poll.Stop();
+    public void StopPolling()
+    {
+        _pollingStopped = true;
+        _poll.Stop();
+    }
 
     private void AppendStatus(string message)
         => StatusText = $"{DateTime.Now:HH:mm:ss}  {message}";
@@ -426,55 +432,75 @@ public sealed class IoConfigViewModel : ObservableObject
     /// <summary>按卡读取输入/输出掩码，批量刷新每行状态；未配置的行显示“未配置”。</summary>
     public async Task RefreshStatesAsync(bool updateStatus)
     {
-        foreach (var row in Rows.Where(r => !r.IsConfigured))
-            row.MarkUnconfigured();
-
-        if (!_io.IsReady)
-        {
-            if (updateStatus)
-                AppendStatus("运动控制卡未就绪（模拟模式），无法读取 IO");
+        if (_pollingStopped || Interlocked.Exchange(ref _refreshBusy, 1) != 0)
             return;
-        }
 
-        var groups = Rows.Where(r => r.IsConfigured)
-                         .GroupBy(r => (r.IsOutput, r.Card))
-                         .ToList();
-
-        var okCount = 0;
-        foreach (var group in groups)
+        try
         {
-            var (isOutput, card) = group.Key;
-            if (isOutput)
-            {
-                var (ok, mask) = await _io.ReadOutputsAsync(card);
-                if (!ok)
-                    continue;
+            var rows = Rows.ToArray();
+            foreach (var row in rows.Where(r => !r.IsConfigured))
+                row.MarkUnconfigured();
 
-                okCount++;
-                foreach (var row in group)
+            if (!_io.IsReady)
+            {
+                if (updateStatus)
+                    AppendStatus("运动控制卡未就绪（模拟模式），无法读取 IO");
+                return;
+            }
+
+            var groups = rows.Where(r => r.IsConfigured)
+                             .GroupBy(r => (r.IsOutput, r.Card))
+                             .ToList();
+
+            var okCount = 0;
+            foreach (var group in groups)
+            {
+                var (isOutput, card) = group.Key;
+                if (isOutput)
                 {
-                    var conducting = (mask & (1 << (row.Bit - 1))) != 0; // 1 = 导通/低电平
-                    var logicalOn = row.LevelText == "低" ? conducting : !conducting;
-                    row.ApplyOutputState(logicalOn);
+                    var (ok, mask) = await _io.ReadOutputsAsync(card);
+                    if (_pollingStopped)
+                        return;
+                    if (!ok)
+                        continue;
+
+                    okCount++;
+                    foreach (var row in group)
+                    {
+                        var conducting = (mask & (1 << (row.Bit - 1))) != 0; // 1 = 导通/低电平
+                        var logicalOn = row.LevelText == "低" ? conducting : !conducting;
+                        row.ApplyOutputState(logicalOn);
+                    }
+                }
+                else
+                {
+                    var (ok, mask) = await _io.ReadInputsAsync(card);
+                    if (_pollingStopped)
+                        return;
+                    if (!ok)
+                        continue;
+
+                    okCount++;
+                    foreach (var row in group)
+                    {
+                        var rawHigh = (mask & (1 << (row.Bit - 1))) != 0 ? 1 : 0;
+                        row.ApplyInputRaw(rawHigh);
+                    }
                 }
             }
-            else
-            {
-                var (ok, mask) = await _io.ReadInputsAsync(card);
-                if (!ok)
-                    continue;
 
-                okCount++;
-                foreach (var row in group)
-                {
-                    var rawHigh = (mask & (1 << (row.Bit - 1))) != 0 ? 1 : 0;
-                    row.ApplyInputRaw(rawHigh);
-                }
-            }
+            if (updateStatus)
+                AppendStatus(okCount > 0 ? $"已刷新 IO 状态（{DateTime.Now:HH:mm:ss}）" : "读取 IO 状态失败");
         }
-
-        if (updateStatus)
-            AppendStatus(okCount > 0 ? $"已刷新 IO 状态（{DateTime.Now:HH:mm:ss}）" : "读取 IO 状态失败");
+        catch (Exception ex)
+        {
+            if (updateStatus && !_pollingStopped)
+                AppendStatus($"读取 IO 状态异常：{ex.Message}");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _refreshBusy, 0);
+        }
     }
 
     private static (string Error, string Warning) Validate(IReadOnlyList<IoFunctionConfig> configs)

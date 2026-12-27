@@ -17,6 +17,7 @@ public sealed class UvMachineException : Exception
 public sealed class UvMachineService : IDisposable
 {
     private readonly object _gate = new();
+    private readonly object _timerGate = new();
     private SerialPort? _port;
     private string _protocol = UvProtocols.DuSha;
     private int _channel = 1;
@@ -76,37 +77,61 @@ public sealed class UvMachineService : IDisposable
     /// <summary>点亮指定秒数后自动熄灭；重复调用会取消上一次计时。</summary>
     public async Task TurnOnForAsync(int seconds, CancellationToken cancellationToken = default)
     {
-        _timerCts?.Cancel();
-        _timerCts?.Dispose();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _timerCts = cts;
+        CancellationTokenSource? previous;
+        lock (_timerGate)
+        {
+            previous = _timerCts;
+            _timerCts = cts;
+        }
+        TryCancel(previous);
 
-        await SetStateAsync(true, cts.Token).ConfigureAwait(false);
         try
         {
+            await SetStateAsync(true, cts.Token).ConfigureAwait(false);
             await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 3600)), cts.Token)
                 .ConfigureAwait(false);
+
+            // 与新计时的登记互斥：旧计时不能在新计时点亮后再把灯关掉。
+            lock (_timerGate)
+            {
+                if (ReferenceEquals(_timerCts, cts))
+                    SetStateCore(false);
+            }
         }
         catch (OperationCanceledException)
         {
-            // 新的点亮/停止命令覆盖了本次计时
-        }
-        finally
-        {
-            if (!cts.IsCancellationRequested)
+            lock (_timerGate)
             {
-                try
+                if (ReferenceEquals(_timerCts, cts))
                 {
-                    await SetStateAsync(false, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch
-                {
-                    // 关闭失败由调用方日志记录
+                    // 外部取消（流程停止/操作员停止/断开）时先尽力熄灯。
+                    try
+                    {
+                        if (IsConnected)
+                            SetStateCore(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        UvMachineLog.Write($"计时取消后熄灯失败：{ex.GetType().Name} - {ex.Message}");
+                    }
                 }
             }
 
-            if (ReferenceEquals(_timerCts, cts))
-                _timerCts = null;
+            // 即使被新计时替换，流程自身取消也必须继续向上报告。
+            bool stillCurrent;
+            lock (_timerGate)
+                stillCurrent = ReferenceEquals(_timerCts, cts);
+            if (stillCurrent || cancellationToken.IsCancellationRequested)
+                throw;
+        }
+        finally
+        {
+            lock (_timerGate)
+            {
+                if (ReferenceEquals(_timerCts, cts))
+                    _timerCts = null;
+            }
             cts.Dispose();
         }
     }
@@ -115,6 +140,7 @@ public sealed class UvMachineService : IDisposable
     {
         settings = settings.Clone();
         settings.Normalize();
+        CancelTimer();
 
         lock (_gate)
         {
@@ -278,6 +304,7 @@ public sealed class UvMachineService : IDisposable
 
     private void DisconnectCore()
     {
+        CancelTimer();
         lock (_gate)
         {
             DisconnectCoreLocked();
@@ -287,9 +314,6 @@ public sealed class UvMachineService : IDisposable
     private void DisconnectCoreLocked()
     {
         var wasConnected = _connected;
-        _timerCts?.Cancel();
-        _timerCts = null;
-
         var port = _port;
         _port = null;
         _connected = false;
@@ -316,6 +340,17 @@ public sealed class UvMachineService : IDisposable
         }
     }
 
+    private void CancelTimer()
+    {
+        CancellationTokenSource? timer;
+        lock (_timerGate)
+        {
+            timer = _timerCts;
+            _timerCts = null;
+        }
+        TryCancel(timer);
+    }
+
     private void RaiseConnectionChanged()
     {
         try
@@ -325,6 +360,21 @@ public sealed class UvMachineService : IDisposable
         catch
         {
             // ignore
+        }
+    }
+
+    private static void TryCancel(CancellationTokenSource? source)
+    {
+        if (source is null)
+            return;
+
+        try
+        {
+            source.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 计时可能刚好自然结束并释放自己的 CTS。
         }
     }
 

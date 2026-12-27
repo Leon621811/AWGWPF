@@ -692,44 +692,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Style="{StaticResource SectionBorder}" Margin="0,0,0,10" Background="White">
-                                <StackPanel>
-                                    <TextBlock Text="⑤b 均匀角度几何校正" Style="{StaticResource SectionTitle}" />
-                                    <WrapPanel Margin="0,9,0,0">
-                                        <StackPanel Style="{StaticResource FieldGroup}">
-                                            <TextBlock Text="几何跨度(mm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
-                                            <TextBox Style="{StaticResource FieldBox}" Width="72"
-                                                     Text="{Binding Selected.Model.UniformAngleSpanMm, UpdateSourceTrigger=LostFocus}"
-                                                     ToolTip="目标平面到输出端的几何跨度，默认 35 mm" />
-                                        </StackPanel>
-                                        <StackPanel Style="{StaticResource FieldGroup}">
-                                            <TextBlock Text="输出间距(μm)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
-                                            <TextBox Style="{StaticResource FieldBox}" Width="78"
-                                                     Text="{Binding Selected.Model.UniformAngleOutputSpacingMicrons, UpdateSourceTrigger=LostFocus}"
-                                                     ToolTip="相邻输出通道的中心间距；总间距按首尾通道数计算" />
-                                        </StackPanel>
-                                        <StackPanel Style="{StaticResource FieldGroup}">
-                                            <TextBlock Text="修正上限(°)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
-                                            <TextBox Style="{StaticResource FieldBox}" Width="72"
-                                                     Text="{Binding Selected.Model.UniformAngleCorrectionLimitDeg, UpdateSourceTrigger=LostFocus}"
-                                                     ToolTip="单次角度修正的上限；轴行程还受上方最大步设置约束" />
-                                        </StackPanel>
-                                        <StackPanel Style="{StaticResource FieldGroup}">
-                                            <TextBlock Text="超时(秒)" Style="{StaticResource FieldLabel}" Margin="0,0,6,0" />
-                                            <TextBox Style="{StaticResource FieldBox}" Width="58"
-                                                     Text="{Binding Selected.Model.UniformAngleTimeoutSeconds, UpdateSourceTrigger=LostFocus}" />
-                                        </StackPanel>
-                                    </WrapPanel>
-                                    <WrapPanel Margin="0,0,0,4">
-                                        <Button Content="均匀角度校正" Style="{StaticResource PrimaryButton}"
-                                                MinWidth="130" Margin="0,0,8,0" Click="BtnUniformAngle_Click"
-                                                IsEnabled="{Binding HasSelection}" />
-                                        <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" MaxWidth="760"
-                                                   Text="目标首尾角差 = atan2((尾通道−首通道)×输出间距, 跨度×1000)。零值检查：跨度/间距必须大于 0；修正已在公差内时不发运动指令。确认后才测量、试探复位及修正，最后以 BP209 重测验证。" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-
                                     <TextBlock Text="⑥ 计算与判定" Style="{StaticResource SectionTitle}" />
                                     <WrapPanel Margin="0,9,0,0">
                                         <StackPanel Style="{StaticResource FieldGroup}">
