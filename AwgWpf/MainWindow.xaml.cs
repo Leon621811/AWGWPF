@@ -286,6 +286,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void BtnUserManagement_Click(object sender, RoutedEventArgs e)
+    {
+        if (EnsurePermission(AppPermission.ManageUsers))
+            new UserManagementWindow { Owner = this }.ShowDialog();
+    }
+
     private void BtnMotorSettings_Click(object sender, RoutedEventArgs e)
     {
         if (EnsurePermission(AppPermission.ModifyDeviceConfig))
