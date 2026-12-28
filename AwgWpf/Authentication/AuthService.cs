@@ -1,0 +1,177 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace AwgWpf.Authentication;
+
+/// <summary>本地用户记录。密码只保存 PBKDF2 哈希和独立盐值。</summary>
+public sealed class AuthUser
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string UserName { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Role { get; set; } = "操作员";
+    public string PasswordSalt { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public int Iterations { get; set; } = PasswordHasher.DefaultIterations;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public bool IsEnabled { get; set; } = true;
+}
+
+/// <summary>当前登录会话。当前版本是本地 WPF 会话，不使用 JWT。</summary>
+public sealed record AuthSession(
+    string UserId,
+    string UserName,
+    string DisplayName,
+    string Role,
+    DateTime LoginTime);
+
+public static class AuthSessionManager
+{
+    public static AuthSession? Current { get; private set; }
+
+    internal static void SignIn(AuthUser user)
+    {
+        Current = new AuthSession(
+            user.Id, user.UserName, user.DisplayName, user.Role, DateTime.Now);
+    }
+
+    public static void SignOut() => Current = null;
+}
+
+public sealed record AuthResult(bool Success, string Message);
+
+/// <summary>
+/// 本地认证服务。用户数据保存在当前 Windows 用户的 LocalAppData 下，
+/// 不放入设备参数目录，也不写入程序安装目录。
+/// </summary>
+public sealed class AuthService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
+    private static string UserFilePath
+    {
+        get
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AwgSystem", "Security");
+            Directory.CreateDirectory(directory);
+            return Path.Combine(directory, "users.json");
+        }
+    }
+
+    public bool HasUsers() => LoadUsers().Count > 0;
+
+    /// <summary>首次运行时创建唯一的初始管理员，不提供固定默认密码。</summary>
+    public AuthResult CreateInitialAdministrator(
+        string userName, string displayName, string password, string confirmPassword)
+    {
+        userName = (userName ?? "").Trim();
+        displayName = (displayName ?? "").Trim();
+
+        if (LoadUsers().Count > 0)
+            return new AuthResult(false, "管理员账号已经创建，请直接登录。");
+
+        if (userName.Length is < 3 or > 32)
+            return new AuthResult(false, "用户名长度必须为 3～32 个字符。");
+
+        if (password.Length is < 8 or > 128)
+            return new AuthResult(false, "密码长度必须为 8～128 个字符。");
+
+        if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
+            return new AuthResult(false, "两次输入的密码不一致。");
+
+        if (string.IsNullOrWhiteSpace(displayName))
+            displayName = userName;
+
+        var user = new AuthUser
+        {
+            UserName = userName,
+            DisplayName = displayName,
+            Role = "管理员"
+        };
+        PasswordHasher.SetPassword(user, password);
+
+        var users = LoadUsers();
+        users.Add(user);
+        SaveUsers(users);
+        AuthSessionManager.SignIn(user);
+
+        return new AuthResult(true, "管理员账号创建成功。");
+    }
+
+    public AuthResult Login(string userName, string password)
+    {
+        userName = (userName ?? "").Trim();
+        var user = LoadUsers().FirstOrDefault(
+            x => string.Equals(x.UserName, userName, StringComparison.OrdinalIgnoreCase));
+
+        if (user is null || !user.IsEnabled || !PasswordHasher.Verify(user, password ?? ""))
+            return new AuthResult(false, "用户名或密码错误，或账号已停用。");
+
+        AuthSessionManager.SignIn(user);
+        return new AuthResult(true, "登录成功。");
+    }
+
+    private static List<AuthUser> LoadUsers()
+    {
+        var path = UserFilePath;
+        if (!File.Exists(path))
+            return new List<AuthUser>();
+
+        var json = File.ReadAllText(path);
+        return JsonSerializer.Deserialize<List<AuthUser>>(json) ?? new List<AuthUser>();
+    }
+
+    private static void SaveUsers(List<AuthUser> users)
+    {
+        var path = UserFilePath;
+        var tempPath = path + ".tmp";
+        var json = JsonSerializer.Serialize(users, JsonOptions);
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, path, overwrite: true);
+    }
+}
+
+internal static class PasswordHasher
+{
+    public const int DefaultIterations = 600_000;
+    private const int SaltSize = 16;
+    private const int HashSize = 32;
+
+    public static void SetPassword(AuthUser user, string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(
+            password, salt, DefaultIterations, HashAlgorithmName.SHA256, HashSize);
+
+        user.PasswordSalt = Convert.ToBase64String(salt);
+        user.PasswordHash = Convert.ToBase64String(hash);
+        user.Iterations = DefaultIterations;
+    }
+
+    public static bool Verify(AuthUser user, string password)
+    {
+        try
+        {
+            var salt = Convert.FromBase64String(user.PasswordSalt);
+            var expected = Convert.FromBase64String(user.PasswordHash);
+            if (salt.Length != SaltSize || expected.Length != HashSize
+                || user.Iterations < 100_000 || user.Iterations > 2_000_000)
+                return false;
+
+            var actual = Rfc2898DeriveBytes.Pbkdf2(
+                password, salt, user.Iterations, HashAlgorithmName.SHA256, expected.Length);
+
+            return CryptographicOperations.FixedTimeEquals(actual, expected);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+}
