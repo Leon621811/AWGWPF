@@ -16,6 +16,7 @@ public sealed class AuthUser
     public int Iterations { get; set; } = PasswordHasher.DefaultIterations;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public bool IsEnabled { get; set; } = true;
+    public Dictionary<string, bool> PermissionOverrides { get; set; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>当前登录会话。当前版本是本地 WPF 会话，不使用 JWT。</summary>
@@ -42,7 +43,8 @@ public static class AuthSessionManager
 public sealed record AuthResult(bool Success, string Message);
 
 public sealed record AuthUserSummary(
-    string Id, string UserName, string DisplayName, string Role, bool IsEnabled, DateTime CreatedAt);
+    string Id, string UserName, string DisplayName, string Role, bool IsEnabled, DateTime CreatedAt,
+    IReadOnlyDictionary<string, bool> PermissionOverrides);
 
 
 /// <summary>
@@ -70,6 +72,9 @@ public sealed class AuthService
 
     public bool HasUsers() => LoadUsers().Count > 0;
 
+    internal static AuthUser? GetCurrentUserForPermission(string userId)
+        => LoadUsers().FirstOrDefault(x => x.Id == userId);
+
     public IReadOnlyList<AuthUserSummary> GetUsers()
     {
         if (!PermissionService.Demand(AppPermission.ManageUsers, out var denied))
@@ -78,7 +83,8 @@ public sealed class AuthService
         return LoadUsers()
             .OrderBy(x => x.UserName, StringComparer.OrdinalIgnoreCase)
             .Select(x => new AuthUserSummary(
-                x.Id, x.UserName, x.DisplayName, x.Role, x.IsEnabled, x.CreatedAt))
+                x.Id, x.UserName, x.DisplayName, x.Role, x.IsEnabled, x.CreatedAt,
+                new Dictionary<string, bool>(x.PermissionOverrides ?? new(), StringComparer.Ordinal)))
             .ToList();
     }
 
@@ -115,6 +121,28 @@ public sealed class AuthService
         users.Add(user);
         SaveUsers(users);
         return new AuthResult(true, "用户创建成功。");
+    }
+
+
+    public AuthResult SetUserPermissionOverrides(
+        string userId, IReadOnlyDictionary<AppPermission, bool> overrides)
+    {
+        if (!PermissionService.Demand(AppPermission.ManageUsers, out var denied))
+            return new AuthResult(false, denied);
+
+        var allowedKeys = PermissionService.ConfigurablePermissions.ToHashSet();
+        if (overrides.Keys.Any(x => !allowedKeys.Contains(x)))
+            return new AuthResult(false, "包含不可由用户单独配置的权限。");
+
+        var users = LoadUsers();
+        var user = users.FirstOrDefault(x => x.Id == userId);
+        if (user is null)
+            return new AuthResult(false, "用户不存在。");
+
+        user.PermissionOverrides = overrides.ToDictionary(
+            x => x.Key.ToString(), x => x.Value, StringComparer.Ordinal);
+        SaveUsers(users);
+        return new AuthResult(true, "该用户的个人权限已保存。");
     }
 
     public AuthResult SetUserEnabled(string userId, bool enabled)
