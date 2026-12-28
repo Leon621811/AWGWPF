@@ -1,0 +1,47 @@
+<Window x:Class="AwgWpf.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AWG 耦合系统 · 用户登录"
+        Width="430" Height="520" MinWidth="430" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#F4F7FB"
+        FontFamily="Microsoft YaHei">
+    <Grid Margin="28">
+        <Border Background="White" CornerRadius="12" Padding="28"
+                BorderBrush="#DCE4EF" BorderThickness="1">
+            <StackPanel>
+                <TextBlock Text="AWG 耦合系统" FontSize="24" FontWeight="Bold"
+                           Foreground="#1B3457" HorizontalAlignment="Center"
+                           Margin="0,8,0,6"/>
+                <TextBlock x:Name="ModeText" Text="用户登录" FontSize="14"
+                           Foreground="#64748B" HorizontalAlignment="Center"
+                           Margin="0,0,0,24"/>
+                <TextBlock Text="用户名" Foreground="#334155" Margin="0,0,0,6"/>
+                <TextBox x:Name="UserNameBox" Height="38" Padding="9"
+                         FontSize="14" VerticalContentAlignment="Center"/>
+                <TextBlock x:Name="DisplayNameLabel" Text="显示名称"
+                           Foreground="#334155" Margin="0,14,0,6"/>
+                <TextBox x:Name="DisplayNameBox" Height="38" Padding="9"
+                         FontSize="14" VerticalContentAlignment="Center"/>
+                <TextBlock Text="密码" Foreground="#334155" Margin="0,14,0,6"/>
+                <PasswordBox x:Name="PasswordBox" Height="38" Padding="9"
+                             FontSize="14" VerticalContentAlignment="Center"/>
+                <TextBlock x:Name="ConfirmLabel" Text="确认密码"
+                           Foreground="#334155" Margin="0,14,0,6"/>
+                <PasswordBox x:Name="ConfirmPasswordBox" Height="38" Padding="9"
+                             FontSize="14" VerticalContentAlignment="Center"/>
+                <TextBlock x:Name="HintText" Text="请输入账号和密码。"
+                           Foreground="#64748B" TextWrapping="Wrap"
+                           Margin="0,14,0,0" MinHeight="34"/>
+                <Button x:Name="SubmitButton" Content="登录" Height="42"
+                        Margin="0,12,0,0" Background="#1A73E8"
+                        Foreground="White" FontSize="15" FontWeight="SemiBold"
+                        BorderThickness="0" Click="SubmitButton_Click"/>
+                <Button Content="退出程序" Height="34" Margin="0,8,0,0"
+                        Background="Transparent" Foreground="#64748B"
+                        BorderThickness="0" Click="ExitButton_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
