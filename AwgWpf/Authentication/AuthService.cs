@@ -41,6 +41,10 @@ public static class AuthSessionManager
 
 public sealed record AuthResult(bool Success, string Message);
 
+public sealed record AuthUserSummary(
+    string Id, string UserName, string DisplayName, string Role, bool IsEnabled, DateTime CreatedAt);
+
+
 /// <summary>
 /// 本地认证服务。用户数据保存在当前 Windows 用户的 LocalAppData 下，
 /// 不放入设备参数目录，也不写入程序安装目录。
@@ -65,6 +69,95 @@ public sealed class AuthService
     }
 
     public bool HasUsers() => LoadUsers().Count > 0;
+
+    public IReadOnlyList<AuthUserSummary> GetUsers()
+    {
+        if (!PermissionService.Demand(AppPermission.ManageUsers, out var denied))
+            throw new UnauthorizedAccessException(denied);
+
+        return LoadUsers()
+            .OrderBy(x => x.UserName, StringComparer.OrdinalIgnoreCase)
+            .Select(x => new AuthUserSummary(
+                x.Id, x.UserName, x.DisplayName, x.Role, x.IsEnabled, x.CreatedAt))
+            .ToList();
+    }
+
+    public AuthResult CreateUser(
+        string userName, string displayName, string role, string password, string confirmPassword)
+    {
+        if (!PermissionService.Demand(AppPermission.ManageUsers, out var denied))
+            return new AuthResult(false, denied);
+
+        userName = (userName ?? "").Trim();
+        displayName = (displayName ?? "").Trim();
+        role = (role ?? "").Trim();
+
+        if (userName.Length is < 3 or > 32)
+            return new AuthResult(false, "用户名长度必须为 3～32 个字符。");
+        if (password.Length is < 8 or > 128)
+            return new AuthResult(false, "密码长度必须为 8～128 个字符。");
+        if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
+            return new AuthResult(false, "两次输入的密码不一致。");
+        if (role is not ("管理员" or "工程师" or "操作员"))
+            return new AuthResult(false, "请选择有效的用户角色。");
+
+        var users = LoadUsers();
+        if (users.Any(x => string.Equals(x.UserName, userName, StringComparison.OrdinalIgnoreCase)))
+            return new AuthResult(false, "用户名已存在。");
+
+        var user = new AuthUser
+        {
+            UserName = userName,
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? userName : displayName,
+            Role = role
+        };
+        PasswordHasher.SetPassword(user, password);
+        users.Add(user);
+        SaveUsers(users);
+        return new AuthResult(true, "用户创建成功。");
+    }
+
+    public AuthResult SetUserEnabled(string userId, bool enabled)
+    {
+        if (!PermissionService.Demand(AppPermission.ManageUsers, out var denied))
+            return new AuthResult(false, denied);
+
+        var users = LoadUsers();
+        var user = users.FirstOrDefault(x => x.Id == userId);
+        if (user is null)
+            return new AuthResult(false, "用户不存在。");
+
+        if (!enabled && AuthSessionManager.Current?.UserId == user.Id)
+            return new AuthResult(false, "不能停用当前正在登录的账号。");
+
+        if (!enabled && user.Role == "管理员" && user.IsEnabled
+            && users.Count(x => x.Role == "管理员" && x.IsEnabled) <= 1)
+            return new AuthResult(false, "不能停用最后一个启用状态的管理员账号。");
+
+        user.IsEnabled = enabled;
+        SaveUsers(users);
+        return new AuthResult(true, enabled ? "账号已启用。" : "账号已停用。");
+    }
+
+    public AuthResult ResetPassword(string userId, string password, string confirmPassword)
+    {
+        if (!PermissionService.Demand(AppPermission.ManageUsers, out var denied))
+            return new AuthResult(false, denied);
+
+        if (password.Length is < 8 or > 128)
+            return new AuthResult(false, "新密码长度必须为 8～128 个字符。");
+        if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
+            return new AuthResult(false, "两次输入的新密码不一致。");
+
+        var users = LoadUsers();
+        var user = users.FirstOrDefault(x => x.Id == userId);
+        if (user is null)
+            return new AuthResult(false, "用户不存在。");
+
+        PasswordHasher.SetPassword(user, password);
+        SaveUsers(users);
+        return new AuthResult(true, "密码重置成功。");
+    }
 
     /// <summary>首次运行时创建唯一的初始管理员，不提供固定默认密码。</summary>
     public AuthResult CreateInitialAdministrator(
