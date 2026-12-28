@@ -79,6 +79,13 @@
                             <Button x:Name="ToggleEnabledButton" Content="启用 / 停用账号"
                                     Height="34" Margin="0,0,0,12"
                                     Click="ToggleEnabled_Click"/>
+                            <TextBlock Text="单独权限设置" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#1B3457" Margin="0,10,0,8"/>
+                            <TextBlock Text="勾选表示允许该账号执行对应操作；未勾选表示拒绝。"
+                                       Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <StackPanel x:Name="PermissionPanel"/>
+                            <Button Content="保存个人权限" Height="34" Margin="0,8,0,12"
+                                    Click="SavePermissions_Click"/>
                             <TextBlock Text="设置新密码" Foreground="#475569"/>
                             <PasswordBox x:Name="ResetPasswordBox" Height="34" Padding="8"
                                          Margin="0,4,0,9"/>
