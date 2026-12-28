@@ -500,6 +500,13 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private async Task ResetAllAxesAsync()
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.ManualMotion, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         if (_homingAll)
             return;
 
@@ -577,6 +584,13 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private async Task VerifyAsync(bool rotary)
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.ManualMotion, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         var label = rotary ? "旋转轴" : "直线轴";
         var axis = MotionHub.Axes.FirstOrDefault(a => (a.Kind == AxisKind.Rotary) == rotary);
         if (axis is null)
@@ -609,6 +623,13 @@ public sealed class MainViewModel : ObservableObject
 
     private void StartRun()
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.StartTest, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         if (_softwareEmergencyStop)
         {
             AppendStatus("软件急停未复位，不能开始");
@@ -670,6 +691,13 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>解除软件急停：确认安全后恢复运动权限，三色灯回待机（黄）。</summary>
     private async Task ResetEmergencyAsync()
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.ManualMotion, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         if (!_softwareEmergencyStop)
         {
             AppendStatus("当前没有软件急停");
