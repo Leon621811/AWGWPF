@@ -34,7 +34,9 @@ public sealed class MainViewModel : ObservableObject
     private int _positionPollBusy;
 
     private string _stationName = "一号耦合台";
-    private string _operatorName = AwgWpf.Authentication.AuthSessionManager.Current is { } session\n        ? $"{session.DisplayName}（{session.Role}）"\n        : "未登录";
+    private string _operatorName = AwgWpf.Authentication.AuthSessionManager.Current is { } session
+        ? $"{session.DisplayName}（{session.Role}）"
+        : "未登录";
     private string _statusText = "系统初始化中…";
     private string _clockText = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
     private string _startTimeText = "--";
