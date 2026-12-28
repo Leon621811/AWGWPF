@@ -36,13 +36,13 @@ public static class PermissionService
 
     public static bool IsAllowed(AppPermission permission)
     {
+        // 急停触发属于安全保护动作：即使会话状态异常，也不能被权限系统阻止。
+        if (permission == AppPermission.TriggerEmergencyStop)
+            return true;
+
         var session = AuthSessionManager.Current;
         if (session is null)
             return false;
-
-        // 急停触发属于安全保护动作：所有已登录用户始终允许，不能被误关闭。
-        if (permission == AppPermission.TriggerEmergencyStop)
-            return true;
 
         if (string.Equals(session.Role, "管理员", StringComparison.Ordinal))
             return true;
