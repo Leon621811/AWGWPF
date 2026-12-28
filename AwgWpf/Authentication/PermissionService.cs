@@ -5,42 +5,69 @@ public enum AppPermission
     StartTest,
     ViewResults,
     ManualMotion,
+    ManualJog,
+    HomeAxis,
+    ResetEmergency,
+    TriggerEmergencyStop,
     ModifyDeviceConfig,
     ModifyProcessConfig,
     ManageUsers,
     ManagePermissions
 }
 
-/// <summary>
-/// 集中管理角色授权。未知角色一律拒绝，避免角色拼写错误时意外获得权限。
-/// </summary>
+/// <summary>角色默认权限与用户个人覆盖的统一授权入口。</summary>
 public static class PermissionService
 {
+    public static IReadOnlyList<AppPermission> ConfigurablePermissions { get; } =
+    [
+        AppPermission.StartTest,
+        AppPermission.ViewResults,
+        AppPermission.ManualMotion,
+        AppPermission.ManualJog,
+        AppPermission.HomeAxis,
+        AppPermission.ResetEmergency,
+        AppPermission.ModifyDeviceConfig,
+        AppPermission.ModifyProcessConfig
+    ];
+
+    public static bool IsRoleDefaultAllowed(string role, AppPermission permission)
+        => role == "管理员" || HasRoleDefault(role, permission)
+           || permission == AppPermission.TriggerEmergencyStop;
+
     public static bool IsAllowed(AppPermission permission)
     {
         var session = AuthSessionManager.Current;
         if (session is null)
             return false;
 
+        // 急停触发属于安全保护动作：所有已登录用户始终允许，不能被误关闭。
+        if (permission == AppPermission.TriggerEmergencyStop)
+            return true;
+
         if (string.Equals(session.Role, "管理员", StringComparison.Ordinal))
             return true;
 
-        if (string.Equals(session.Role, "工程师", StringComparison.Ordinal))
+        var user = AuthService.GetCurrentUserForPermission(session.UserId);
+        if (user?.PermissionOverrides is { } overrides
+            && overrides.TryGetValue(permission.ToString(), out var allowed))
+            return allowed;
+
+        return HasRoleDefault(session.Role, permission);
+    }
+
+    private static bool HasRoleDefault(string role, AppPermission permission)
+    {
+        if (role == "工程师")
         {
             return permission is
-                AppPermission.StartTest or
-                AppPermission.ViewResults or
-                AppPermission.ManualMotion or
-                AppPermission.ModifyDeviceConfig or
-                AppPermission.ModifyProcessConfig;
+                AppPermission.StartTest or AppPermission.ViewResults or
+                AppPermission.ManualMotion or AppPermission.ManualJog or
+                AppPermission.HomeAxis or AppPermission.ResetEmergency or
+                AppPermission.ModifyDeviceConfig or AppPermission.ModifyProcessConfig;
         }
 
-        if (string.Equals(session.Role, "操作员", StringComparison.Ordinal))
-        {
-            return permission is
-                AppPermission.StartTest or
-                AppPermission.ViewResults;
-        }
+        if (role == "操作员")
+            return permission is AppPermission.StartTest or AppPermission.ViewResults;
 
         return false;
     }
@@ -54,7 +81,7 @@ public static class PermissionService
         }
 
         var role = AuthSessionManager.Current?.Role ?? "未登录";
-        reason = $"当前账号角色「{role}」没有执行此操作的权限。";
+        reason = $"当前账号（角色「{role}」）没有执行此操作的权限。";
         return false;
     }
 }
