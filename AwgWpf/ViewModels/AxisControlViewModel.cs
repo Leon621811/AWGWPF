@@ -156,7 +156,7 @@ public sealed class AxisControlViewModel : ObservableObject
     /// </summary>
     public void BeginJog(int direction)
     {
-        if (!PermissionService.Demand(AppPermission.ManualMotion, out var denied))
+        if (!PermissionService.Demand(AppPermission.ManualJog, out var denied))
         {
             _statusSink?.Invoke(denied);
             return;
@@ -221,7 +221,7 @@ public sealed class AxisControlViewModel : ObservableObject
 
     private void Jog(int direction)
     {
-        if (!PermissionService.Demand(AppPermission.ManualMotion, out var denied))
+        if (!PermissionService.Demand(AppPermission.ManualJog, out var denied))
         {
             _statusSink?.Invoke(denied);
             return;
@@ -256,7 +256,7 @@ public sealed class AxisControlViewModel : ObservableObject
 
     private async Task HomeAsync()
     {
-        if (!PermissionService.Demand(AppPermission.ManualMotion, out var denied))
+        if (!PermissionService.Demand(AppPermission.HomeAxis, out var denied))
         {
             _statusSink?.Invoke(denied);
             return;
