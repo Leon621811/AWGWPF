@@ -721,7 +721,7 @@ public sealed class MainViewModel : ObservableObject
     private async Task ResetEmergencyAsync()
     {
         if (!AwgWpf.Authentication.PermissionService.Demand(
-                AwgWpf.Authentication.AppPermission.ManualMotion, out var denied))
+                AwgWpf.Authentication.AppPermission.ResetEmergency, out var denied))
         {
             AppendStatus(denied);
             return;
