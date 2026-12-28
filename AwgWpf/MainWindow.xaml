@@ -113,8 +113,8 @@
         <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="{StaticResource SoftBorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
             <WrapPanel Orientation="Horizontal">
                 <Button Style="{StaticResource ToolbarButton}" Content="马达复位" Command="{Binding ResetMotorCommand}" />
-                <Button Style="{StaticResource ToolbarButton}" Content="打开权限" Command="{Binding OpenPermissionCommand}" />
-                <Button Style="{StaticResource ToolbarButton}" Content="关闭权限" Command="{Binding ClosePermissionCommand}" />
+                <Button Style="{StaticResource ToolbarButton}" Content="权限状态" Command="{Binding OpenPermissionCommand}" />
+                <Button Style="{StaticResource ToolbarButton}" Content="权限说明" Command="{Binding ClosePermissionCommand}" />
                 <Button Style="{StaticResource DangerToolbarButton}" Content="软件急停" Command="{Binding EmergencyStopCommand}"
                         ToolTip="立即停止所有轴并锁定运动（不切断驱动电源；硬件急停由现场安全回路完成）" />
                 <Button Style="{StaticResource ToolbarButton}" Content="急停复位" Command="{Binding ResetEmergencyCommand}"
