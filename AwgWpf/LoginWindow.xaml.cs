@@ -66,7 +66,6 @@ public partial class LoginWindow : Window
             if (result.Success)
             {
                 DialogResult = true;
-                Close();
             }
             else
             {
@@ -89,6 +88,5 @@ public partial class LoginWindow : Window
     private void ExitButton_Click(object sender, RoutedEventArgs e)
     {
         DialogResult = false;
-        Close();
     }
 }
