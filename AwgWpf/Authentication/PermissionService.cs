@@ -47,6 +47,10 @@ public static class PermissionService
         if (string.Equals(session.Role, "管理员", StringComparison.Ordinal))
             return true;
 
+        // 用户个人覆盖只能影响白名单权限，不能授予用户管理等管理级权限。
+        if (!ConfigurablePermissions.Contains(permission))
+            return HasRoleDefault(session.Role, permission);
+
         var user = AuthService.GetCurrentUserForPermission(session.UserId);
         if (user?.PermissionOverrides is { } overrides
             && overrides.TryGetValue(permission.ToString(), out var allowed))
