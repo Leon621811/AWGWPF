@@ -8,6 +8,7 @@ using AwgWpf.Motion;
 using AwgWpf.Services;
 using AwgWpf.Uv;
 using AwgWpf.ViewModels;
+using AwgWpf.Authentication;
 using AwgWpf.Views;
 
 namespace AwgWpf;
@@ -78,50 +79,105 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool EnsurePermission(AppPermission permission)
+    {
+        if (PermissionService.Demand(permission, out var reason))
+            return true;
+
+        MessageBox.Show(this, reason, "权限不足",
+            MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
+    }
+
     private void BtnOpticalSwitch_Click(object sender, RoutedEventArgs e)
-        => new OpticalSwitchWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyDeviceConfig))
+            new OpticalSwitchWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnUvMachine_Click(object sender, RoutedEventArgs e)
-        => new UvMachineWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyDeviceConfig))
+            new UvMachineWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnCouplingPositions_Click(object sender, RoutedEventArgs e)
-        => new CouplingPositionWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new CouplingPositionWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnPressureLoops_Click(object sender, RoutedEventArgs e)
-        => new PressureLoopWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new PressureLoopWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnParallelAlign_Click(object sender, RoutedEventArgs e)
-        => new ParallelAlignWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new ParallelAlignWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnBeamSpot_Click(object sender, RoutedEventArgs e)
-        => new BeamSpotWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new BeamSpotWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnBeamSpotXy_Click(object sender, RoutedEventArgs e)
-        => new BeamSpotXyWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new BeamSpotXyWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnAutoCouple_Click(object sender, RoutedEventArgs e)
-        => new AutoCoupleWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.StartTest))
+            new AutoCoupleWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnCoupleStudy_Click(object sender, RoutedEventArgs e)
-        => new CoupleStudyWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ManualMotion))
+            new CoupleStudyWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnInitialSpot_Click(object sender, RoutedEventArgs e)
-        => new InitialSpotWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.StartTest))
+            new InitialSpotWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnBeamSpotFind_Click(object sender, RoutedEventArgs e)
-        => new BeamSpotFindWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new BeamSpotFindWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnOpticalAngle_Click(object sender, RoutedEventArgs e)
-        => new OpticalAngleWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new OpticalAngleWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnGripper_Click(object sender, RoutedEventArgs e)
-        => new GripperWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyDeviceConfig))
+            new GripperWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnSensorSettings_Click(object sender, RoutedEventArgs e)
-        => new SensorSettingsWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyDeviceConfig))
+            new SensorSettingsWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnCouplingFlows_Click(object sender, RoutedEventArgs e)
-        => new CouplingFlowWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyProcessConfig))
+            new CouplingFlowWindow { Owner = this }.ShowDialog();
+    }
 
     private void OnUvMachineChanged(object? sender, EventArgs e)
     {
@@ -230,11 +286,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private void BtnUserManagement_Click(object sender, RoutedEventArgs e)
+    {
+        if (EnsurePermission(AppPermission.ManageUsers))
+            new UserManagementWindow { Owner = this }.ShowDialog();
+    }
+
     private void BtnMotorSettings_Click(object sender, RoutedEventArgs e)
-        => new MotorSettingsWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyDeviceConfig))
+            new MotorSettingsWindow { Owner = this }.ShowDialog();
+    }
 
     private void BtnIoPanel_Click(object sender, RoutedEventArgs e)
-        => new IoPanelWindow { Owner = this }.ShowDialog();
+    {
+        if (EnsurePermission(AppPermission.ModifyDeviceConfig))
+            new IoPanelWindow { Owner = this }.ShowDialog();
+    }
 
     // ---- 轴点动：按下连续走，松开缓停 ----
     private void AxisJogDown(object sender, System.Windows.Input.MouseButtonEventArgs e)

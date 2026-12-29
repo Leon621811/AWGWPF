@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using AwgWpf.Motion;
+using AwgWpf.Authentication;
 using AwgWpf.Motor;
 
 namespace AwgWpf.ViewModels;
@@ -155,6 +156,12 @@ public sealed class AxisControlViewModel : ObservableObject
     /// </summary>
     public void BeginJog(int direction)
     {
+        if (!PermissionService.Demand(AppPermission.ManualJog, out var denied))
+        {
+            _statusSink?.Invoke(denied);
+            return;
+        }
+
         if (!CanJog)
         {
             Jog(direction);
@@ -214,6 +221,12 @@ public sealed class AxisControlViewModel : ObservableObject
 
     private void Jog(int direction)
     {
+        if (!PermissionService.Demand(AppPermission.ManualJog, out var denied))
+        {
+            _statusSink?.Invoke(denied);
+            return;
+        }
+
         var delta = Step * direction;
 
         // 未关联配置 / 卡未就绪 → 模拟模式（只更新显示，不调 DLL）
@@ -243,6 +256,12 @@ public sealed class AxisControlViewModel : ObservableObject
 
     private async Task HomeAsync()
     {
+        if (!PermissionService.Demand(AppPermission.HomeAxis, out var denied))
+        {
+            _statusSink?.Invoke(denied);
+            return;
+        }
+
         if (string.IsNullOrEmpty(AxisKey) || !MotionHub.Ready)
         {
             _statusSink?.Invoke($"{Name} 回零（模拟模式，未下发）");

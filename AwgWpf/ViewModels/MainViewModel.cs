@@ -34,7 +34,9 @@ public sealed class MainViewModel : ObservableObject
     private int _positionPollBusy;
 
     private string _stationName = "一号耦合台";
-    private string _operatorName = "未登录";
+    private string _operatorName = AwgWpf.Authentication.AuthSessionManager.Current is { } session
+        ? $"{session.DisplayName}（{session.Role}）"
+        : "未登录";
     private string _statusText = "系统初始化中…";
     private string _clockText = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
     private string _startTimeText = "--";
@@ -70,24 +72,40 @@ public sealed class MainViewModel : ObservableObject
 
 
         ResetMotorCommand = new AsyncRelayCommand(ResetAllAxesAsync);
-        OpenPermissionCommand = new RelayCommand(() => Notify("打开权限"));
-        ClosePermissionCommand = new RelayCommand(() => Notify("关闭权限"));
+        OpenPermissionCommand = new RelayCommand(() =>
+            Notify("权限由当前登录角色自动分配，不能通过按钮临时开启。"));
+        ClosePermissionCommand = new RelayCommand(() =>
+            Notify("权限由当前登录角色自动分配，不能通过按钮临时关闭。"));
         EmergencyStopCommand = new AsyncRelayCommand(EmergencyStopAsync);
         ResetEmergencyCommand = new AsyncRelayCommand(ResetEmergencyAsync);
-        LargeScanCommand = new RelayCommand(() => Notify("大范围找光"));
-        OutputClimbCommand = new RelayCommand(() => Notify("输出爬山"));
-        Climb1Command = new RelayCommand(() => Notify("一通道爬山"));
-        Climb2Command = new RelayCommand(() => Notify("二通道爬山"));
-        Climb3Command = new RelayCommand(() => Notify("三通道爬山"));
-        Climb4Command = new RelayCommand(() => Notify("四通道爬山"));
-        IOSettingsCommand = new RelayCommand(() => Notify("IO设置"));
-        SensorSettingsCommand = new RelayCommand(() => Notify("传感器设置"));
-        DeviceParamCommand = new RelayCommand(() => Notify("设备参数设置"));
-        MotorParamCommand = new RelayCommand(() => Notify("马达参数设置"));
-        FlowSettingsCommand = new RelayCommand(() => Notify("流程设置"));
-        ScanParamCommand = new RelayCommand(() => Notify("扫描参数设置"));
-        RefreshSpecCommand = new RelayCommand(() => Notify("刷新规格"));
-        RetestCommand = new RelayCommand(() => Notify("重测产品"));
+        LargeScanCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "大范围找光"));
+        OutputClimbCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "输出爬山"));
+        Climb1Command = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "一通道爬山"));
+        Climb2Command = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "二通道爬山"));
+        Climb3Command = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "三通道爬山"));
+        Climb4Command = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "四通道爬山"));
+        IOSettingsCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.ModifyDeviceConfig, "IO设置"));
+        SensorSettingsCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.ModifyDeviceConfig, "传感器设置"));
+        DeviceParamCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.ModifyDeviceConfig, "设备参数设置"));
+        MotorParamCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.ModifyDeviceConfig, "马达参数设置"));
+        FlowSettingsCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.ModifyProcessConfig, "流程设置"));
+        ScanParamCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.ModifyProcessConfig, "扫描参数设置"));
+        RefreshSpecCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "刷新规格"));
+        RetestCommand = new RelayCommand(() => NotifyIfAllowed(
+            AwgWpf.Authentication.AppPermission.StartTest, "重测产品"));
         StartCommand = new RelayCommand(StartRun);
         StopCommand = new RelayCommand(StopRun);
         VerifyLinearCommand = new AsyncRelayCommand(() => VerifyAsync(false));
@@ -492,6 +510,17 @@ public sealed class MainViewModel : ObservableObject
         timer.Start();
     }
 
+    private void NotifyIfAllowed(AwgWpf.Authentication.AppPermission permission, string action)
+    {
+        if (!AwgWpf.Authentication.PermissionService.Demand(permission, out var denied))
+        {
+            Notify(denied);
+            return;
+        }
+
+        Notify(action);
+    }
+
     private void AppendStatus(string message)
         => StatusText = $"{DateTime.Now:HH:mm:ss}  {message}";
 
@@ -500,6 +529,13 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private async Task ResetAllAxesAsync()
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.ManualMotion, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         if (_homingAll)
             return;
 
@@ -577,6 +613,13 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private async Task VerifyAsync(bool rotary)
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.ManualMotion, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         var label = rotary ? "旋转轴" : "直线轴";
         var axis = MotionHub.Axes.FirstOrDefault(a => (a.Kind == AxisKind.Rotary) == rotary);
         if (axis is null)
@@ -609,6 +652,13 @@ public sealed class MainViewModel : ObservableObject
 
     private void StartRun()
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.StartTest, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         if (_softwareEmergencyStop)
         {
             AppendStatus("软件急停未复位，不能开始");
@@ -670,6 +720,13 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>解除软件急停：确认安全后恢复运动权限，三色灯回待机（黄）。</summary>
     private async Task ResetEmergencyAsync()
     {
+        if (!AwgWpf.Authentication.PermissionService.Demand(
+                AwgWpf.Authentication.AppPermission.ResetEmergency, out var denied))
+        {
+            AppendStatus(denied);
+            return;
+        }
+
         if (!_softwareEmergencyStop)
         {
             AppendStatus("当前没有软件急停");

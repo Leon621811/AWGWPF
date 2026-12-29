@@ -102,6 +102,15 @@ public partial class App : Application
                 return;
             }
 
+            // 硬件初始化完成后进行用户认证；认证失败/取消时不进入主界面。
+            var login = new LoginWindow();
+            var authenticated = login.ShowDialog() == true;
+            if (!authenticated || AwgWpf.Authentication.AuthSessionManager.Current is null)
+            {
+                Shutdown();
+                return;
+            }
+
             var main = new MainWindow(_motionCard);
             this.MainWindow = main;
             this.ShutdownMode = System.Windows.ShutdownMode.OnMainWindowClose;
